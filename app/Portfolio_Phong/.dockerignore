@@ -1,0 +1,18 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/*.user
+**/*.http
+**/node_modules/
+**/.git
+**/.gitignore
+
+# Dữ liệu dev (lưu trữ local) — không đưa vào image
+App_Data/
+
+# Cấu hình dev
+appsettings.Development.json
+
+Dockerfile
+.dockerignore

@@ -1,0 +1,21 @@
+# Cấu hình dev chứa secret (connection string, key R2, admin key)
+**/appsettings.Development.json
+
+# .NET build output
+**/bin/
+**/obj/
+**/publish/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+
+# Dữ liệu lưu trữ local khi dev
+**/App_Data/
+
+# Bicep / Azure CLI output
+infras/**/*.json
+!infras/**/bicepconfig.json

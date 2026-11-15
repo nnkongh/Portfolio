@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Quản trị</title>
+<style>
+  /* Giao diện tối giản, chỉ để dùng */
+  body { font-family: system-ui, sans-serif; font-size: 15px; margin: 0; padding: 16px; max-width: 1200px; margin-inline: auto; }
+  nav { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid #ccc; padding-bottom: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  nav button[aria-current="page"] { font-weight: bold; text-decoration: underline; }
+  nav form { margin-left: auto; }
+  h2 { font-size: 18px; margin: 20px 0 8px; }
+  fieldset { margin: 0 0 16px; border: 1px solid #ccc; }
+  legend { font-weight: bold; }
+  label { display: block; margin: 8px 0 2px; }
+  input[type=text], input[type=number], input[type=url], textarea, select { width: 100%; box-sizing: border-box; padding: 5px; font: inherit; }
+  textarea { min-height: 70px; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 14px; }
+  .inline { display: inline; margin: 0 8px 0 0; }
+  label.check { font-size: 13px; color: #444; margin-top: 4px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #ddd; padding: 5px; text-align: left; vertical-align: top; }
+  td img { width: 120px; display: block; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .thumbs figure { margin: 0; width: 140px; font-size: 12px; }
+  .thumbs img { width: 140px; height: 90px; object-fit: cover; display: block; }
+  .msg { padding: 6px 10px; margin: 8px 0; }
+  .msg.ok { background: #e6f4ea; }
+  .msg.err { background: #fde7e9; color: #b00020; }
+  .muted { color: #666; font-size: 13px; }
+  dialog { width: min(900px, 95vw); max-height: 90vh; }
+  button { font: inherit; cursor: pointer; }
+  progress { width: 100%; }
+</style>
+</head>
+<body>
+
+<nav>
+  <strong>Quản trị</strong>
+  <button type="button" data-view="videos">Video</button>
+  <button type="button" data-view="profile">Hồ sơ</button>
+  <button type="button" data-view="upcoming">Coming soon</button>
+  <form method="post" action="/admin/logout"><button type="submit">Đăng xuất</button></form>
+</nav>
+
+<div id="flash" class="msg" hidden role="status"></div>
+
+<!-- ======================= VIDEO ======================= -->
+<section id="view-videos" hidden>
+  <fieldset>
+    <legend>Đăng video mới</legend>
+    <form id="up-form">
+      <label>File video (MP4, MOV, WebM… tối đa 100 MB) <input type="file" id="up-file" accept="video/*" required></label>
+      <label>Ảnh bìa (không bắt buộc, JPG/PNG/WebP ≤ 5 MB) <input type="file" id="up-cover" accept=".jpg,.jpeg,.png,.webp"></label>
+      <div id="up-fields"></div>
+      <p><button type="submit" id="up-btn">Đăng</button></p>
+      <progress id="up-progress" value="0" max="1" hidden></progress>
+    </form>
+  </fieldset>
+
+  <h2>Danh sách video</h2>
+  <p>
+    <label class="inline"><input type="checkbox" id="v-trash"> Hiện cả video trong thùng rác</label>
+    <button type="button" id="v-reload">Tải lại</button>
+  </p>
+  <table>
+    <thead><tr><th>Ảnh</th><th>Tiêu đề</th><th>Vai trò / Mục</th><th>Trạng thái</th><th>Lượt xem</th><th>Thao tác</th></tr></thead>
+    <tbody id="v-list"></tbody>
+  </table>
+</section>
+
+<!-- Sửa video -->
+<dialog id="v-dialog">
+  <form id="v-form" method="dialog">
+    <h2 id="v-title">Sửa video</h2>
+    <div id="v-fields"></div>
+    <p><button type="submit" value="save">Lưu</button> <button type="button" id="v-close">Đóng</button></p>
+  </form>
+  <hr>
+  <h2>Ảnh bìa</h2>
+  <div id="v-cover"></div>
+  <p><input type="file" id="v-cover-file" accept=".jpg,.jpeg,.png,.webp"> <button type="button" id="v-cover-up">Tải ảnh bìa</button></p>
+  <h2>Ảnh phim (hiện trong popup thông tin)</h2>
+  <div class="thumbs" id="v-images"></div>
+  <p>
+    <input type="file" id="v-img-file" accept=".jpg,.jpeg,.png,.webp" multiple>
+    <input type="text" id="v-img-caption" placeholder="Chú thích (không bắt buộc)" style="width:auto">
+    <button type="button" id="v-img-up">Tải ảnh lên</button>
+  </p>
+</dialog>
+
+<!-- ======================= HỒ SƠ ======================= -->
+<section id="view-profile" hidden>
+  <fieldset>
+    <legend>Thông tin cá nhân</legend>
+    <form id="p-form">
+      <div class="row">
+        <label>Họ tên * <input type="text" id="p-name" maxlength="200" required></label>
+        <label>Chức danh <input type="text" id="p-title" maxlength="200"></label>
+        <div>
+          <label>Email <input type="text" id="p-email" maxlength="200"></label>
+          <label class="check"><input type="checkbox" id="p-show-email"> Hiện email trên trang công khai</label>
+        </div>
+        <div>
+          <label>Điện thoại <input type="text" id="p-phone" maxlength="50"></label>
+          <label class="check"><input type="checkbox" id="p-show-phone"> Hiện số điện thoại trên trang công khai</label>
+        </div>
+      </div>
+      <label>Giới thiệu <textarea id="p-bio" maxlength="2000"></textarea></label>
+      <p><button type="submit">Lưu</button></p>
+    </form>
+  </fieldset>
+
+  <fieldset id="p-extra">
+    <legend>Ảnh</legend>
+    <div class="row">
+      <div>
+        <strong>Ảnh đại diện</strong>
+        <div id="p-avatar"></div>
+        <input type="file" id="p-avatar-file" accept=".jpg,.jpeg,.png,.webp">
+        <button type="button" data-img="Avatar" data-act="up">Tải lên</button>
+        <button type="button" data-img="Avatar" data-act="del">Xoá</button>
+      </div>
+      <div>
+        <strong>Ảnh bìa</strong>
+        <div id="p-cover"></div>
+        <input type="file" id="p-cover-file" accept=".jpg,.jpeg,.png,.webp">
+        <button type="button" data-img="Cover" data-act="up">Tải lên</button>
+        <button type="button" data-img="Cover" data-act="del">Xoá</button>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Kỹ năng</legend>
+    <ul id="p-skills"></ul>
+    <form id="p-skill-form"><input type="text" id="p-skill" maxlength="50" placeholder="Ví dụ: Premiere Pro" style="width:auto" required> <button>Thêm</button></form>
+  </fieldset>
+
+  <fieldset>
+    <legend>Liên kết mạng xã hội</legend>
+    <table><thead><tr><th>Nền tảng</th><th>Địa chỉ</th><th>Thao tác</th></tr></thead><tbody id="p-links"></tbody></table>
+    <form id="p-link-form" style="margin-top:8px">
+      <input type="text" id="p-link-url" maxlength="500" placeholder="https://..." style="width:50%" required>
+      <input type="text" id="p-link-platform" maxlength="100" placeholder="Nền tảng (để trống = tự nhận)" style="width:25%">
+      <button>Thêm</button>
+    </form>
+  </fieldset>
+</section>
+
+<!-- ======================= COMING SOON ======================= -->
+<section id="view-upcoming" hidden>
+  <fieldset>
+    <legend id="u-legend">Thêm dự án sắp ra mắt</legend>
+    <form id="u-form">
+      <label>Tên dự án * <input type="text" id="u-title" maxlength="300" required></label>
+      <div class="row">
+        <label>Loại dự án <input type="text" id="u-type" maxlength="100" placeholder="Phim ngắn, Music video…"></label>
+        <label>Vai trò <input type="text" id="u-role" maxlength="100" placeholder="Director, Editor, 1st AD"></label>
+        <label>Thời gian dự kiến <input type="text" id="u-expected" maxlength="100" placeholder="Dự kiến Q2/2027"></label>
+        <label>Thứ tự (số nhỏ đứng trước) <input type="number" id="u-order" step="1" value="0"></label>
+      </div>
+      <label>Mô tả <textarea id="u-desc" maxlength="4000"></textarea></label>
+      <label>Ê-kíp (mỗi dòng "Chức danh: Tên") <textarea id="u-credits" maxlength="2000"></textarea></label>
+      <label><input type="checkbox" id="u-published" checked> Hiện trên trang Coming Soon</label>
+      <p><button type="submit" id="u-save">Lưu dự án</button> <button type="button" id="u-cancel" hidden>Hủy sửa</button></p>
+    </form>
+    <div id="u-files" hidden>
+      <hr>
+      <strong>Ảnh bìa</strong> <span class="muted">(nên dùng ảnh dọc 2:3)</span>
+      <div id="u-cover"></div>
+      <p><input type="file" id="u-cover-file" accept=".jpg,.jpeg,.png,.webp"> <button type="button" id="u-cover-up">Tải ảnh bìa</button></p>
+      <strong>File PDF</strong> <span class="muted">(tối đa 50 MB)</span>
+      <p id="u-pdf"></p>
+      <p><input type="file" id="u-pdf-file" accept=".pdf,application/pdf"> <button type="button" id="u-pdf-up">Tải PDF</button> <button type="button" id="u-pdf-del">Xoá PDF</button></p>
+    </div>
+  </fieldset>
+
+  <h2>Danh sách dự án</h2>
+  <table>
+    <thead><tr><th>Ảnh</th><th>Tên</th><th>Loại · Dự kiến</th><th>PDF</th><th>Hiện</th><th>Thứ tự</th><th>Thao tác</th></tr></thead>
+    <tbody id="u-list"></tbody>
+  </table>
+</section>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const MB = 1024 * 1024;
+
+  // ---------------- Tiện ích ----------------
+  function el(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'class') e.className = v;
+      else if (k in e && k !== 'list') e[k] = v;
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false));
+    return e;
+  }
+
+  let flashTimer;
+  function flash(text, isError) {
+    const f = $('flash');
+    f.textContent = text;
+    f.className = 'msg ' + (isError ? 'err' : 'ok');
+    f.hidden = false;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { f.hidden = true; }, isError ? 8000 : 3000);
+    if (isError) f.scrollIntoView({ block: 'nearest' });
+  }
+
+  function errorText(body, status) {
+    try {
+      const j = JSON.parse(body);
+      if (j.errors) { const first = Object.values(j.errors).flat()[0]; if (first) return first; }
+      if (j.detail || j.title) return j.detail || j.title;
+    } catch {}
+    if (status === 413) return 'File quá lớn.';
+    return 'Lỗi máy chủ (' + status + ').';
+  }
+
+  // Gọi API quản trị: dùng cookie phiên (đã nhập code) + header X-Admin-Request
+  async function api(path, { method = 'GET', json, body, allow404 } = {}) {
+    const headers = { 'X-Admin-Request': '1' };
+    if (json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
+    const r = await fetch(path, { method, headers, body, credentials: 'same-origin' });
+    if (r.status === 401) { location.href = '/admin'; throw new Error('Phiên đăng nhập đã hết, hãy nhập lại code.'); }
+    if (r.status === 404 && allow404) return null;
+    const text = await r.text();
+    if (!r.ok) throw new Error(errorText(text, r.status));
+    return text ? JSON.parse(text) : null;
+  }
+
+  function fileForm(file, extra) {
+    const f = new FormData();
+    f.append('File', file, file.name);
+    for (const [k, v] of Object.entries(extra || {})) if (v !== undefined && v !== null && v !== '') f.append(k, v);
+    return f;
+  }
+
+  const imageProblem = file => {
+    if (!/\.(jpe?g|png|webp)$/i.test(file.name)) return 'Ảnh phải là JPG, PNG hoặc WebP.';
+    if (file.size > 5 * MB) return 'Ảnh không được lớn hơn 5 MB.';
+    return null;
+  };
+
+  async function run(button, task) {
+    if (button) button.disabled = true;
+    try { await task(); }
+    catch (e) { flash(e.message, true); }
+    finally { if (button) button.disabled = false; }
+  }
+
+  const fmtDate = v => v ? new Date(/Z|[+-]\d\d:\d\d$/.test(v) ? v : v + 'Z').toLocaleDateString('vi-VN') : '';
+
+  // ---------------- Chuyển mục ----------------
+  const loaded = {};
+  function show(view) {
+    for (const v of ['videos', 'profile', 'upcoming']) $('view-' + v).hidden = v !== view;
+    document.querySelectorAll('nav [data-view]').forEach(b => b.setAttribute('aria-current', b.dataset.view === view ? 'page' : 'false'));
+    history.replaceState(null, '', '#' + view);
+    if (!loaded[view]) { loaded[view] = true; ({ videos: loadVideos, profile: loadProfile, upcoming: loadUpcoming })[view](); }
+  }
+  document.querySelectorAll('nav [data-view]').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+
+  // =====================================================================
+  //  VIDEO
+  // =====================================================================
+  const VAPI = '/api/admin/videos';
+  let videos = [], editing = null;
+
+  // Các ô thông tin dùng chung cho form đăng mới và form sửa
+  const VIDEO_FIELDS = [
+    { k: 'title', label: 'Tiêu đề *', max: 300, req: true },
+    { k: 'category', label: 'Vai trò (trang hiển thị)', type: 'select', options: ['', 'Director', 'Editor', '1st AD'] },
+    { k: 'projectType', label: 'Mục ở trang Editor / 1st AD', type: 'select', options: ['', 'Film', 'Music Video', 'Commercial / Social Media'] },
+    { k: 'client', label: 'Đạo diễn / Nhãn hàng', max: 200 },
+    { k: 'genre', label: 'Thể loại phim', max: 200 },
+    { k: 'productionPeriod', label: 'Thời gian thực hiện', max: 100, ph: '03/2025 – 06/2025' },
+    { k: 'previewStartSeconds', label: 'Đoạn chiếu thử bắt đầu từ giây', type: 'number' },
+    { k: 'youTubeUrl', label: 'Link YouTube bản đầy đủ', max: 500 },
+    { k: 'tags', label: 'Thẻ (cách nhau dấu phẩy)' },
+    { k: 'description', label: 'Mô tả', type: 'textarea', max: 2000 },
+    { k: 'credits', label: 'Ê-kíp (mỗi dòng "Chức danh: Tên")', type: 'textarea', max: 2000 },
+    { k: 'isFeatured', label: 'Nổi bật', type: 'checkbox' },
+  ];
+
+  function buildFields(box, prefix) {
+    const row = el('div', { class: 'row' });
+    const wide = el('div');
+    for (const f of VIDEO_FIELDS) {
+      const id = prefix + f.k;
+      let input;
+      if (f.type === 'select') input = el('select', { id }, f.options.map(o => el('option', { value: o }, o || '—')));
+      else if (f.type === 'textarea') input = el('textarea', { id, maxLength: f.max });
+      else if (f.type === 'checkbox') { wide.append(el('label', null, el('input', { type: 'checkbox', id }), ' ' + f.label)); continue; }
+      else input = el('input', { type: f.type === 'number' ? 'number' : 'text', id, maxLength: f.max, min: f.type === 'number' ? 0 : null, step: f.type === 'number' ? '0.5' : null, placeholder: f.ph, required: f.req });
+      (f.type === 'textarea' ? wide : row).append(el('label', null, f.label, input));
+    }
+    box.replaceChildren(row, wide);
+  }
+  buildFields($('up-fields'), 'up-');
+  buildFields($('v-fields'), 'ed-');
+
+  function readFields(prefix) {
+    const g = k => $(prefix + k);
+    const num = g('previewStartSeconds').value;
+    return {
+      title: g('title').value.trim(),
+      category: g('category').value,
+      projectType: g('projectType').value,
+      client: g('client').value,
+      genre: g('genre').value,
+      productionPeriod: g('productionPeriod').value,
+      previewStartSeconds: num === '' ? null : Number(num),
+      youTubeUrl: g('youTubeUrl').value,
+      tags: g('tags').value.split(',').map(t => t.trim()).filter(Boolean),
+      description: g('description').value,
+      credits: g('credits').value,
+      isFeatured: g('isFeatured').checked,
+    };
+  }
+
+  function writeFields(prefix, v) {
+    for (const f of VIDEO_FIELDS) {
+      const input = $(prefix + f.k);
+      const val = v[f.k];
+      if (f.type === 'checkbox') input.checked = !!val;
+      else if (f.k === 'tags') input.value = (val || []).join(', ');
+      else if (f.type === 'select') {
+        // Giá trị cũ không nằm trong danh sách (vd "director") → thêm vào để không bị mất khi lưu
+        if (val && ![...input.options].some(o => o.value === val)) input.append(el('option', { value: val }, val));
+        input.value = val ?? '';
+      }
+      else input.value = val ?? '';
+    }
+  }
+
+  async function loadVideos() {
+    $('v-list').replaceChildren(el('tr', null, el('td', { colSpan: 6 }, 'Đang tải…')));
+    try {
+      const data = await api(`${VAPI}?pageSize=100&includeDeleted=${$('v-trash').checked}`);
+      videos = data.items || [];
+      renderVideos();
+    } catch (e) { flash(e.message, true); }
+  }
+  $('v-reload').addEventListener('click', loadVideos);
+  $('v-trash').addEventListener('change', loadVideos);
+
+  function renderVideos() {
+    if (!videos.length) { $('v-list').replaceChildren(el('tr', null, el('td', { colSpan: 6 }, 'Chưa có video.'))); return; }
+    $('v-list').replaceChildren(...videos.map(v => el('tr', null,
+      el('td', null, v.thumbnailUrl ? el('img', { src: v.thumbnailUrl, alt: '' }) : '—'),
+      el('td', null, el('strong', null, v.title), el('div', { class: 'muted' }, fmtDate(v.createdAt) + (v.durationText ? ' · ' + v.durationText : '') + ' · ' + v.sizeText)),
+      el('td', null, v.category || '—', v.projectType ? el('div', { class: 'muted' }, v.projectType) : null),
+      el('td', null, v.isDeleted ? 'Trong thùng rác' : v.status, v.isFeatured ? el('div', null, '★ Nổi bật') : null),
+      el('td', null, String(v.viewCount)),
+      el('td', null, ...videoActions(v)))));
+  }
+
+  function videoActions(v) {
+    const b = (text, fn) => el('button', { type: 'button', onclick: e => run(e.target, fn) }, text);
+    const acts = [];
+    if (v.videoUrl) acts.push(el('a', { href: v.videoUrl, target: '_blank', rel: 'noopener' }, 'Xem'), ' ');
+    if (!v.isDeleted) {
+      acts.push(b('Sửa', async () => openEdit(v)), ' ');
+      acts.push(b(v.isFeatured ? 'Bỏ nổi bật' : 'Nổi bật', async () => {
+        await api(`${VAPI}/${v.id}/featured`, { method: 'PUT', json: { isFeatured: !v.isFeatured } });
+        await loadVideos();
+      }), ' ');
+      if (v.status === 'Failed' || v.status === 'Pending') acts.push(b('Tải file lên lại', async () => reupload(v)), ' ');
+      acts.push(b('Xoá', async () => {
+        if (!confirm(`Đưa "${v.title}" vào thùng rác?`)) return;
+        await api(`${VAPI}/${v.id}`, { method: 'DELETE' });
+        flash('Đã chuyển vào thùng rác.'); await loadVideos();
+      }));
+    } else {
+      acts.push(b('Khôi phục', async () => {
+        await api(`${VAPI}/${v.id}/restore`, { method: 'POST' });
+        flash('Đã khôi phục.'); await loadVideos();
+      }), ' ');
+      acts.push(b('Xoá vĩnh viễn', async () => {
+        if (!confirm(`Xoá vĩnh viễn "${v.title}" và toàn bộ file? Không khôi phục được.`)) return;
+        await api(`${VAPI}/${v.id}/permanent`, { method: 'DELETE' });
+        flash('Đã xoá vĩnh viễn.'); await loadVideos();
+      }));
+    }
+    return acts;
+  }
+
+  // ----- Đăng video mới -----
+  function readDuration(file) {
+    return new Promise(resolve => {
+      const v = document.createElement('video');
+      v.preload = 'metadata';
+      const done = d => { URL.revokeObjectURL(v.src); resolve(d); };
+      v.onloadedmetadata = () => done(isFinite(v.duration) ? Math.round(v.duration * 10) / 10 : null);
+      v.onerror = () => done(null);
+      v.src = URL.createObjectURL(file);
+    });
+  }
+
+  function xhrUpload(method, url, body, headers, onProgress) {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open(method, url);
+      for (const [k, v] of Object.entries(headers || {})) x.setRequestHeader(k, v);
+      x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+      x.onerror = () => reject(new Error('Mất kết nối khi tải file lên.'));
+      x.onload = () => {
+        if (x.status === 401) { location.href = '/admin'; return; }
+        if (x.status >= 200 && x.status < 300) resolve(x.responseText ? JSON.parse(x.responseText) : null);
+        else reject(new Error(errorText(x.responseText, x.status)));
+      };
+      x.send(body);
+    });
+  }
+
+  // Tải file video lên cho một bản ghi đã tạo (qua máy chủ, hoặc thẳng lên R2 nếu file lớn)
+  async function sendVideoFile(created, file) {
+    const id = created.video.id;
+    const duration = await readDuration(file);
+    const bar = $('up-progress');
+    bar.hidden = false; bar.value = 0;
+    try {
+      if (created.canUploadViaServer) {
+        await xhrUpload('POST', `${VAPI}/${id}/file`, fileForm(file, { DurationSeconds: duration }),
+          { 'X-Admin-Request': '1' }, p => { bar.value = p; });
+      } else {
+        await xhrUpload('PUT', created.upload.uploadUrl, file, created.upload.requiredHeaders, p => { bar.value = p; });
+        await api(`${VAPI}/${id}/confirm-upload`, { method: 'POST', json: { durationSeconds: duration } });
+      }
+    } finally {
+      bar.hidden = true;
+    }
+  }
+
+  $('up-form').addEventListener('submit', e => {
+    e.preventDefault();
+    run($('up-btn'), async () => {
+      const file = $('up-file').files[0];
+      const cover = $('up-cover').files[0];
+      if (!file) throw new Error('Hãy chọn file video.');
+      if (file.size > 100 * MB) throw new Error('Video không được lớn hơn 100 MB.');
+      if (cover && imageProblem(cover)) throw new Error(imageProblem(cover));
+
+      const created = await api(VAPI, {
+        method: 'POST',
+        json: { ...readFields('up-'), fileName: file.name, contentType: file.type || null, sizeBytes: file.size },
+      });
+      await sendVideoFile(created, file);
+      if (cover) await api(`${VAPI}/${created.video.id}/thumbnail`, { method: 'POST', body: fileForm(cover) });
+      $('up-form').reset();
+      flash('Đã đăng video.');
+      await loadVideos();
+    });
+  });
+
+  async function reupload(v) {
+    const input = el('input', { type: 'file', accept: 'video/*' });
+    input.onchange = () => run(null, async () => {
+      const file = input.files[0];
+      if (!file) return;
+      const created = await api(`${VAPI}/${v.id}/reupload`, { method: 'POST' });
+      await sendVideoFile(created, file);
+      flash('Đã tải file lên lại.');
+      await loadVideos();
+    });
+    input.click();
+  }
+
+  // ----- Sửa video -----
+  function openEdit(v) {
+    editing = v;
+    $('v-title').textContent = 'Sửa: ' + v.title;
+    writeFields('ed-', v);
+    renderEditMedia();
+    $('v-dialog').showModal();
+  }
+  $('v-close').addEventListener('click', () => $('v-dialog').close());
+
+  function renderEditMedia() {
+    $('v-cover').replaceChildren(editing.thumbnailUrl ? el('img', { src: editing.thumbnailUrl, alt: '', style: 'max-width:240px' }) : el('p', { class: 'muted' }, 'Chưa có ảnh bìa.'));
+    const imgs = editing.images || [];
+    $('v-images').replaceChildren(...(imgs.length ? imgs.map(img => el('figure', null,
+      el('img', { src: img.url, alt: img.caption || '' }),
+      el('figcaption', null, img.caption || ''),
+      el('button', { type: 'button', onclick: e => run(e.target, async () => {
+        if (!confirm('Xoá ảnh này?')) return;
+        editing = await api(`${VAPI}/${editing.id}/images/${img.id}`, { method: 'DELETE' });
+        renderEditMedia(); loaded.dirty = true;
+      }) }, 'Xoá'))) : [el('p', { class: 'muted' }, 'Chưa có ảnh phim.')]));
+  }
+
+  $('v-form').addEventListener('submit', e => {
+    e.preventDefault();
+    run(e.submitter, async () => {
+      editing = await api(`${VAPI}/${editing.id}`, { method: 'PUT', json: readFields('ed-') });
+      flash('Đã lưu.');
+      $('v-dialog').close();
+      await loadVideos();
+    });
+  });
+
+  $('v-cover-up').addEventListener('click', e => run(e.target, async () => {
+    const file = $('v-cover-file').files[0];
+    if (!file) throw new Error('Hãy chọn ảnh.');
+    if (imageProblem(file)) throw new Error(imageProblem(file));
+    editing = await api(`${VAPI}/${editing.id}/thumbnail`, { method: 'POST', body: fileForm(file) });
+    $('v-cover-file').value = '';
+    renderEditMedia(); loaded.dirty = true;
+    flash('Đã cập nhật ảnh bìa.');
+  }));
+
+  $('v-img-up').addEventListener('click', e => run(e.target, async () => {
+    const files = [...$('v-img-file').files];
+    if (!files.length) throw new Error('Hãy chọn ảnh.');
+    const bad = files.map(imageProblem).find(Boolean);
+    if (bad) throw new Error(bad);
+    for (const file of files) {
+      editing = await api(`${VAPI}/${editing.id}/images`, { method: 'POST', body: fileForm(file, { Caption: $('v-img-caption').value.trim() }) });
+      renderEditMedia();
+    }
+    $('v-img-file').value = ''; $('v-img-caption').value = '';
+    loaded.dirty = true;
+    flash(`Đã thêm ${files.length} ảnh.`);
+  }));
+
+  $('v-dialog').addEventListener('close', () => { if (loaded.dirty) { loaded.dirty = false; loadVideos(); } });
+
+  // =====================================================================
+  //  HỒ SƠ
+  // =====================================================================
+  const PAPI = '/api/admin/profile';
+  let profile = null;
+
+  async function loadProfile() {
+    try {
+      profile = await api(PAPI, { allow404: true });
+      renderProfile();
+    } catch (e) { flash(e.message, true); }
+  }
+
+  function renderProfile() {
+    const p = profile || {};
+    $('p-name').value = p.fullName || '';
+    $('p-title').value = p.title || '';
+    $('p-email').value = p.email || '';
+    $('p-phone').value = p.phone || '';
+    $('p-show-email').checked = profile ? p.showEmail : true;    // hồ sơ mới: email hiện, số điện thoại ẩn
+    $('p-show-phone').checked = profile ? p.showPhone : false;
+    $('p-bio').value = p.bio || '';
+    $('p-extra').disabled = !profile;
+    const img = url => url ? el('img', { src: url, alt: '', style: 'max-width:200px;display:block' }) : el('p', { class: 'muted' }, 'Chưa có.');
+    $('p-avatar').replaceChildren(img(p.avatarUrl));
+    $('p-cover').replaceChildren(img(p.coverUrl));
+    $('p-skills').replaceChildren(...(p.skills || []).map(s => el('li', null, s + ' ',
+      el('button', { type: 'button', onclick: e => run(e.target, async () => {
+        profile = await api(`${PAPI}/skills/${encodeURIComponent(s)}`, { method: 'DELETE' });
+        renderProfile();
+      }) }, 'Xoá'))));
+    const links = p.socialLinks || [];
+    $('p-links').replaceChildren(...links.map((l, i) => el('tr', null,
+      el('td', null, l.platform),
+      el('td', null, el('a', { href: l.url, target: '_blank', rel: 'noopener' }, l.url)),
+      el('td', null,
+        el('button', { type: 'button', disabled: i === 0, onclick: e => run(e.target, () => moveLink(i, -1)) }, '↑'), ' ',
+        el('button', { type: 'button', disabled: i === links.length - 1, onclick: e => run(e.target, () => moveLink(i, 1)) }, '↓'), ' ',
+        el('button', { type: 'button', onclick: e => run(e.target, async () => {
+          if (!confirm('Xoá liên kết này?')) return;
+          profile = await api(`${PAPI}/social-links/${l.id}`, { method: 'DELETE' });
+          renderProfile();
+        }) }, 'Xoá')))));
+  }
+
+  async function moveLink(i, dir) {
+    const ids = profile.socialLinks.map(l => l.id);
+    [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]];
+    profile = await api(`${PAPI}/social-links/order`, { method: 'PUT', json: { orderedIds: ids } });
+    renderProfile();
+  }
+
+  $('p-form').addEventListener('submit', e => {
+    e.preventDefault();
+    run(e.submitter, async () => {
+      profile = await api(PAPI, { method: 'PUT', json: {
+        fullName: $('p-name').value.trim(), title: $('p-title').value, email: $('p-email').value,
+        phone: $('p-phone').value, bio: $('p-bio').value,
+        showEmail: $('p-show-email').checked, showPhone: $('p-show-phone').checked,
+      } });
+      renderProfile();
+      flash('Đã lưu hồ sơ.');
+    });
+  });
+
+  document.querySelectorAll('[data-img]').forEach(btn => btn.addEventListener('click', () => run(btn, async () => {
+    const kind = btn.dataset.img;
+    if (btn.dataset.act === 'del') {
+      if (!confirm('Xoá ảnh này?')) return;
+      profile = await api(`${PAPI}/images/${kind}`, { method: 'DELETE' });
+    } else {
+      const input = $(kind === 'Avatar' ? 'p-avatar-file' : 'p-cover-file');
+      const file = input.files[0];
+      if (!file) throw new Error('Hãy chọn ảnh.');
+      if (!/\.(jpe?g|png|webp)$/i.test(file.name)) throw new Error('Ảnh phải là JPG, PNG hoặc WebP.');
+      profile = await api(`${PAPI}/images/${kind}`, { method: 'POST', body: fileForm(file) });
+      input.value = '';
+    }
+    renderProfile();
+    flash('Đã cập nhật ảnh.');
+  })));
+
+  $('p-skill-form').addEventListener('submit', e => {
+    e.preventDefault();
+    run(e.submitter, async () => {
+      profile = await api(`${PAPI}/skills`, { method: 'POST', json: { skill: $('p-skill').value.trim() } });
+      $('p-skill').value = '';
+      renderProfile();
+    });
+  });
+
+  $('p-link-form').addEventListener('submit', e => {
+    e.preventDefault();
+    run(e.submitter, async () => {
+      profile = await api(`${PAPI}/social-links`, { method: 'POST', json: {
+        url: $('p-link-url').value.trim(), platform: $('p-link-platform').value.trim() || null,
+      } });
+      $('p-link-url').value = ''; $('p-link-platform').value = '';
+      renderProfile();
+    });
+  });
+
+  // =====================================================================
+  //  COMING SOON
+  // =====================================================================
+  const UAPI = '/api/admin/upcoming';
+  let upcoming = [], uEditing = null;
+
+  async function loadUpcoming() {
+    try {
+      upcoming = await api(UAPI);
+      renderUpcoming();
+    } catch (e) { flash(e.message, true); }
+  }
+
+  function renderUpcoming() {
+    if (!upcoming.length) { $('u-list').replaceChildren(el('tr', null, el('td', { colSpan: 7 }, 'Chưa có dự án.'))); return; }
+    $('u-list').replaceChildren(...upcoming.map(p => el('tr', null,
+      el('td', null, p.coverUrl ? el('img', { src: p.coverUrl, alt: '', style: 'width:70px' }) : '—'),
+      el('td', null, el('strong', null, p.title)),
+      el('td', null, [p.projectType, p.expected].filter(Boolean).join(' · ') || '—'),
+      el('td', null, p.pdfUrl ? el('a', { href: p.pdfUrl, target: '_blank', rel: 'noopener' }, p.pdfFileName || 'PDF') : '—'),
+      el('td', null, p.isPublished ? 'Có' : 'Ẩn'),
+      el('td', null, String(p.displayOrder)),
+      el('td', null,
+        el('button', { type: 'button', onclick: () => editUpcoming(p) }, 'Sửa'), ' ',
+        el('button', { type: 'button', onclick: e => run(e.target, async () => {
+          if (!confirm(`Xoá vĩnh viễn "${p.title}" cùng ảnh bìa và PDF?`)) return;
+          await api(`${UAPI}/${p.id}`, { method: 'DELETE' });
+          if (uEditing && uEditing.id === p.id) resetUpcoming();
+          flash('Đã xoá.'); await loadUpcoming();
+        }) }, 'Xoá')))));
+  }
+
+  function renderUpcomingFiles() {
+    $('u-files').hidden = !uEditing;
+    if (!uEditing) return;
+    $('u-cover').replaceChildren(uEditing.coverUrl ? el('img', { src: uEditing.coverUrl, alt: '', style: 'max-width:160px' }) : el('p', { class: 'muted' }, 'Chưa có ảnh bìa.'));
+    $('u-pdf').replaceChildren(uEditing.pdfUrl
+      ? el('a', { href: uEditing.pdfUrl, target: '_blank', rel: 'noopener' }, `${uEditing.pdfFileName || 'file.pdf'} (${uEditing.pdfSizeText})`)
+      : 'Chưa có file PDF.');
+    $('u-pdf-del').hidden = !uEditing.pdfUrl;
+  }
+
+  function resetUpcoming() {
+    uEditing = null;
+    $('u-form').reset();
+    $('u-order').value = upcoming.length;
+    $('u-legend').textContent = 'Thêm dự án sắp ra mắt';
+    $('u-cancel').hidden = true;
+    renderUpcomingFiles();
+  }
+  $('u-cancel').addEventListener('click', resetUpcoming);
+
+  function editUpcoming(p) {
+    uEditing = p;
+    $('u-title').value = p.title;
+    $('u-type').value = p.projectType || '';
+    $('u-role').value = p.role || '';
+    $('u-expected').value = p.expected || '';
+    $('u-order').value = p.displayOrder;
+    $('u-desc').value = p.description || '';
+    $('u-credits').value = p.credits || '';
+    $('u-published').checked = p.isPublished;
+    $('u-legend').textContent = 'Sửa dự án: ' + p.title;
+    $('u-cancel').hidden = false;
+    renderUpcomingFiles();
+    $('view-upcoming').scrollIntoView();
+  }
+
+  function afterUpcomingChange(dto) {
+    uEditing = dto;
+    const i = upcoming.findIndex(x => x.id === dto.id);
+    if (i >= 0) upcoming[i] = dto; else upcoming.push(dto);
+    upcoming.sort((a, b) => a.displayOrder - b.displayOrder);
+    renderUpcoming();
+    renderUpcomingFiles();
+  }
+
+  $('u-form').addEventListener('submit', e => {
+    e.preventDefault();
+    run($('u-save'), async () => {
+      const body = {
+        title: $('u-title').value.trim(), projectType: $('u-type').value, role: $('u-role').value,
+        expected: $('u-expected').value, displayOrder: Number($('u-order').value) || 0,
+        description: $('u-desc').value, credits: $('u-credits').value, isPublished: $('u-published').checked,
+      };
+      const isNew = !uEditing;
+      const dto = isNew
+        ? await api(UAPI, { method: 'POST', json: body })
+        : await api(`${UAPI}/${uEditing.id}`, { method: 'PUT', json: body });
+      afterUpcomingChange(dto);
+      if (isNew) editUpcoming(dto);
+      flash(isNew ? 'Đã thêm. Giờ có thể tải ảnh bìa và PDF bên dưới.' : 'Đã lưu.');
+    });
+  });
+
+  $('u-cover-up').addEventListener('click', e => run(e.target, async () => {
+    const file = $('u-cover-file').files[0];
+    if (!file) throw new Error('Hãy chọn ảnh.');
+    if (imageProblem(file)) throw new Error(imageProblem(file));
+    afterUpcomingChange(await api(`${UAPI}/${uEditing.id}/cover`, { method: 'POST', body: fileForm(file) }));
+    $('u-cover-file').value = '';
+    flash('Đã cập nhật ảnh bìa.');
+  }));
+
+  $('u-pdf-up').addEventListener('click', e => run(e.target, async () => {
+    const file = $('u-pdf-file').files[0];
+    if (!file) throw new Error('Hãy chọn file PDF.');
+    if (!/\.pdf$/i.test(file.name)) throw new Error('Chỉ nhận file PDF.');
+    if (file.size > 50 * MB) throw new Error('File PDF không được lớn hơn 50 MB.');
+    afterUpcomingChange(await api(`${UAPI}/${uEditing.id}/pdf`, { method: 'POST', body: fileForm(file) }));
+    $('u-pdf-file').value = '';
+    flash('Đã tải PDF lên.');
+  }));
+
+  $('u-pdf-del').addEventListener('click', e => run(e.target, async () => {
+    if (!confirm('Xoá file PDF?')) return;
+    afterUpcomingChange(await api(`${UAPI}/${uEditing.id}/pdf`, { method: 'DELETE' }));
+    flash('Đã xoá PDF.');
+  }));
+
+  // ---------------- Khởi động ----------------
+  const start = (location.hash || '').slice(1);
+  show(['videos', 'profile', 'upcoming'].includes(start) ? start : 'videos');
+})();
+</script>
+</body>
+</html>

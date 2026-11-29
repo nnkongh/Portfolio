@@ -1,0 +1,269 @@
+---
+import Base from '../layouts/Base.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import FilmViewer from '../components/FilmViewer.astro';
+import '../styles/director.css';
+---
+<Base title="Director — Nguyễn Quốc Phong">
+  <SiteHeader current="director" />
+
+  <h1 class="sr-only">Director</h1>
+
+  <main class="reel" id="reel" aria-label="Danh sách video Director"></main>
+
+  <template id="cell-tpl">
+    <article class="cell">
+      <div class="frame">
+        <svg class="ph" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
+          <line x1="0" y1="0" x2="100" y2="100" vector-effect="non-scaling-stroke"/>
+          <line x1="100" y1="0" x2="0" y2="100" vector-effect="non-scaling-stroke"/>
+          <line class="center" x1="50" y1="0" x2="50" y2="100" vector-effect="non-scaling-stroke"/>
+          <line class="center" x1="0" y1="50" x2="100" y2="50" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <span class="tag"></span>
+        <span class="ratio"></span>
+        <span class="play-hint" aria-hidden="true">▶ XEM TEASER</span>
+        <div class="info" role="region">
+          <h3></h3>
+          <dl>
+            <dt>Thể loại</dt><dd data-f="genre"></dd>
+            <dt>Vai trò</dt><dd data-f="role"></dd>
+            <dt>Thời gian</dt><dd data-f="time"></dd>
+          </dl>
+          <div class="desc">
+            <span class="lbl">Mô tả</span>
+            <p></p>
+          </div>
+        </div>
+        <button class="info-btn" type="button" aria-expanded="false">
+          <svg class="info-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/>
+          </svg>
+          <svg class="close-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="caption">
+        <h2></h2>
+        <span></span>
+      </div>
+    </article>
+  </template>
+
+  <FilmViewer />
+</Base>
+
+<script>
+  import { byId, el, monthYear, pad, q } from '../lib/dom';
+  import * as SiteData from '../lib/site-data';
+  import * as FilmViewer from '../lib/viewer';
+  import type { Film } from '../lib/viewer';
+  import type { Video } from '../lib/types';
+
+  type Cell = HTMLElement & { _film: Film };
+
+  // Mọi video cùng kích thước với video đầu tiên: khung 16:9, rộng hết trang, mỗi hàng 1 video.
+  const LAYOUT: { cls: string; cells: { r: number; w: number; label: string; tall?: boolean; low?: boolean }[] }[] = [
+    { cls: '', cells: [{ r: 16 / 9, w: 100, label: '16:9' }] },
+  ];
+  const reel = byId('reel');
+  const tpl = byId<HTMLTemplateElement>('cell-tpl');
+  let viewerOpen = false;
+
+  // ---------- Dựng khung ----------
+  function build(total: number): Cell[] {
+    reel.replaceChildren();
+    const cells: Cell[] = [];
+    let i = 0;
+    while (i < total) {
+      for (const row of LAYOUT) {
+        if (i >= total) break;
+        const r = el('div', 'row ' + row.cls);
+        for (const spec of row.cells) {
+          if (i >= total) break;
+          const node = tpl.content.firstElementChild!.cloneNode(true) as Cell;
+          node.style.setProperty('--r', String(spec.r));
+          node.style.setProperty('--w', spec.w + '%');
+          if (spec.tall) node.classList.add('tall');
+          if (spec.low) node.classList.add('low');
+          q('.tag', node).textContent = pad(i + 1);
+          q('.ratio', node).textContent = spec.label;
+          q('.caption span', node).textContent = '—';
+          r.appendChild(node);
+          cells.push(node);
+          i++;
+        }
+        reel.appendChild(r);
+      }
+    }
+    return cells;
+  }
+
+  // ---------- Thông tin phim (tên, thể loại, vai trò, thời gian, mô tả) ----------
+  function setInfo(cell: Cell, d: Film): void {
+    q('.info h3', cell).textContent = d.title;
+    q('[data-f="genre"]', cell).textContent = d.genre || '—';
+    q('[data-f="role"]', cell).textContent = d.role || '—';
+    q('[data-f="time"]', cell).textContent = d.time || '—';
+    q('.info .desc p', cell).textContent = d.description || '—';
+  }
+
+  function closeInfo(cell: Element): void {
+    q('.frame', cell).classList.remove('open');
+    const btn = q('.info-btn', cell);
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', 'Xem thông tin phim ' + q('.tag', cell).textContent);
+  }
+
+  const closeAllInfo = () =>
+    document.querySelectorAll('.frame.open').forEach(f => { const c = f.closest('.cell'); if (c) closeInfo(c); });
+
+  function wireInfo(cell: Cell): void {
+    const btn = q('.info-btn', cell);
+    const panel = q('.info', cell);
+    panel.id = 'info-' + q('.tag', cell).textContent;
+    btn.setAttribute('aria-controls', panel.id);
+    closeInfo(cell);
+    btn.addEventListener('click', () => {
+      const opening = btn.getAttribute('aria-expanded') !== 'true';
+      closeAllInfo();
+      if (!opening) return;
+      q('.frame', cell).classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+      btn.setAttribute('aria-label', 'Đóng thông tin phim');
+    });
+  }
+
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAllInfo(); });
+
+  // ---------- Hiện dần khi cuộn tới ----------
+  const reveal = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('in');
+      reveal.unobserve(e.target);
+    });
+  }, { threshold: 0.12 });
+
+  // ---------- Video trong lưới chỉ tải & phát khi khung nằm trong màn hình ----------
+  const players = new IntersectionObserver(entries => {
+    entries.forEach(async e => {
+      const cell = e.target as Cell;
+      const v = cell.querySelector('video');
+      if (!v) return;
+      if (e.isIntersecting && !viewerOpen) {
+        if (!v.src) {
+          const d = await FilmViewer.getDetail(cell._film.id);
+          if (d?.videoUrl) v.src = d.videoUrl;
+        }
+        v.play().catch(() => {});
+      } else {
+        v.pause();
+      }
+    });
+  }, { threshold: 0.35 });
+
+  function fill(cell: Cell, video: Video): void {
+    const frame = q('.frame', cell);
+    const v = el('video');
+    v.muted = true; v.playsInline = true; v.preload = 'none';
+    if (video.thumbnailUrl) v.poster = video.thumbnailUrl;
+    FilmViewer.teaser(v, video.previewStartSeconds, 15);
+    frame.insertBefore(v, q('.tag', frame));
+    frame.classList.add('has-video');
+
+    const h = q('h2', cell);
+    if (video.youTubeUrl) {
+      const a = el('a', null, video.title);
+      a.href = video.youTubeUrl; a.target = '_blank'; a.rel = 'noopener';
+      h.replaceChildren(a);
+    } else {
+      h.textContent = video.title;
+    }
+    const year = video.createdAt ? new Date(video.createdAt).getFullYear() : '';
+    q('.caption span', cell).textContent = [video.durationText, year].filter(Boolean).join(' · ') || '—';
+
+    // Vai trò = Category. Nếu chưa nhập Thể loại / Thời gian thì tạm lấy Tags / tháng đăng.
+    Object.assign(cell._film, {
+      id: video.id,
+      title: video.title,
+      genre: video.genre || (video.tags || []).join(', '),
+      role: video.category,
+      time: video.productionPeriod || monthYear(video.createdAt),
+      duration: video.durationText,
+      description: video.description,
+      credits: video.credits,
+      youTubeUrl: video.youTubeUrl,
+      previewStart: video.previewStartSeconds || 0,
+      poster: video.thumbnailUrl,
+    } satisfies Partial<Film>);
+    setInfo(cell, cell._film);
+    players.observe(cell);
+  }
+
+  // ================= TRÌNH XEM TOÀN MÀN HÌNH =================
+  function openViewer(cell: Cell): void {
+    viewerOpen = true;
+    document.querySelectorAll<HTMLVideoElement>('.reel video').forEach(v => v.pause());
+    closeAllInfo();
+    void FilmViewer.open(
+      { ...cell._film, kicker: 'Director', ratio: cell.style.getPropertyValue('--r') },
+      {
+        onClose() {
+          viewerOpen = false;
+          // Cho video trong lưới chạy lại
+          document.querySelectorAll<Cell>('.reel .cell').forEach(c => {
+            players.unobserve(c);
+            if (c._film.id) players.observe(c);
+          });
+        },
+      });
+  }
+
+  // Bấm vào khung trong lưới → mở trình xem
+  function wireOpen(cell: Cell): void {
+    const frame = q('.frame', cell);
+    frame.tabIndex = 0;
+    frame.setAttribute('role', 'button');
+    frame.setAttribute('aria-label', 'Xem teaser ' + cell._film.title);
+    frame.addEventListener('click', e => {
+      if ((e.target as Element).closest('.info-btn, .info')) return;
+      openViewer(cell);
+    });
+    frame.addEventListener('keydown', e => {
+      if (e.target !== frame || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      openViewer(cell);
+    });
+  }
+
+  async function load(): Promise<void> {
+    let videos: Video[] = [];
+    try { videos = await SiteData.videos('Director'); } catch { /* giữ rỗng */ }
+
+    // Chưa có video: chỉ hiện dòng thông báo, không dựng khung mẫu
+    if (!videos.length) {
+      reel.replaceChildren(el('p', 'empty-note', 'Hiện chưa có sản phẩm'));
+      return;
+    }
+
+    const cells = build(videos.length);
+    cells.forEach((c, i) => {
+      c._film = { index: i + 1, title: videos[i].title, role: 'Director' };
+      wireInfo(c);
+      setInfo(c, c._film);
+      fill(c, videos[i]);
+      wireOpen(c);
+      c.style.transitionDelay = (i % 3) * 0.08 + 's';
+      reveal.observe(c);
+    });
+
+    // Link chia sẻ dạng #film-3 → mở sẵn phim đó
+    // (trình duyệt không cho tự bật toàn màn hình khi chưa bấm, nên chỉ phủ kín cửa sổ)
+    const n = FilmViewer.hashIndex();
+    if (n && cells[n - 1]) openViewer(cells[n - 1]);
+  }
+
+  void load();
+</script>

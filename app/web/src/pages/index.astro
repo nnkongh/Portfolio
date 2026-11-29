@@ -1,0 +1,223 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/home.css';
+
+const roles = [
+  { href: '/director.html', label: 'Director' },
+  { href: '/editor.html', label: 'Editor' },
+  { href: '/1st-ad.html', label: '1st AD' },
+];
+---
+<Base title="Nguyễn Quốc Phong — Portfolio" bodyClass="intro">
+  <button class="corner left" type="button" data-panel="about" aria-expanded="false">ABOUT</button>
+  <button class="corner right" type="button" data-panel="contact" aria-expanded="false">CONTACT</button>
+
+  <dialog class="panel left about" id="about" aria-labelledby="about-title">
+    <button class="x" type="button" aria-label="Đóng">×</button>
+
+    <figure class="about-photo rv" style="--i:0" id="about-photo" hidden>
+      <img id="about-img" alt="Chân dung Nguyễn Quốc Phong">
+    </figure>
+
+    <p class="eyebrow rv" style="--i:1">About</p>
+    <h2 class="about-name rv" style="--i:2" id="about-title">Nguyễn Quốc Phong</h2>
+    <p class="sub rv" style="--i:3" id="about-sub"></p>
+
+    <div class="about-bio rv" style="--i:4" id="about-bio">
+      <p class="muted">Đang cập nhật…</p>
+    </div>
+
+    <section class="about-block rv" style="--i:5" aria-labelledby="about-roles-h">
+      <h3 id="about-roles-h">Vai trò</h3>
+      <ol class="about-roles">
+        {roles.map((r, i) => (
+          <li><a href={r.href}><span class="num">{String(i + 1).padStart(2, '0')}</span><span>{r.label}</span><span class="arrow" aria-hidden="true">→</span></a></li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="about-block rv" style="--i:6" id="about-skills-wrap" aria-labelledby="about-skills-h" hidden>
+      <h3 id="about-skills-h">Kỹ năng &amp; công cụ</h3>
+      <ul class="tags" id="about-skills"></ul>
+    </section>
+
+    <footer class="about-foot rv" style="--i:7">
+      <div class="about-reach">
+        <a id="about-mail" hidden></a>
+        <ul class="about-social" id="about-social"></ul>
+      </div>
+      <button class="about-cta" type="button" id="about-cta">Liên hệ hợp tác <span aria-hidden="true">→</span></button>
+    </footer>
+  </dialog>
+
+  <dialog class="panel right" id="contact" aria-labelledby="contact-title">
+    <button class="x" type="button" aria-label="Đóng">×</button>
+    <h2 id="contact-title">CONTACT</h2>
+    <p class="sub">Liên hệ hợp tác</p>
+    <ul class="links" id="contact-links"><li>Đang cập nhật…</li></ul>
+  </dialog>
+
+  <h1 class="name" id="name" aria-label="Nguyễn Quốc Phong">NGUYỄN QUỐC PHONG</h1>
+
+  <main class="stage" id="stage">
+    <div class="portrait-wrap">
+      <figure class="portrait">
+        <img src="/images/portrait.jpg?v=2" alt="Chân dung Nguyễn Quốc Phong">
+      </figure>
+      <div class="badge" role="status">
+        Last update: <time id="updated"></time>
+      </div>
+    </div>
+
+    <ul class="roles" id="roles">
+      <li><a href="/director.html">DIRECTOR</a></li>
+      <li><a href="/editor.html">EDITOR</a></li>
+      <li><a href="/1st-ad.html">1ST AD</a></li>
+      <li class="soon"><a href="/coming-soon.html">COMING SOON</a></li>
+    </ul>
+  </main>
+</Base>
+
+<script>
+  import { byId, el, reducedMotion } from '../lib/dom';
+  import * as SiteData from '../lib/site-data';
+
+  // ===================== Intro: tên ở giữa rồi thu về =====================
+  const name = byId('name');
+  const reduced = reducedMotion();
+
+  // Tách từng chữ để hiện lần lượt
+  const text = name.textContent ?? '';
+  name.textContent = '';
+  [...text].forEach((c, i) => {
+    const s = el('span', 'ch', c === ' ' ? ' ' : c);
+    s.setAttribute('aria-hidden', 'true');
+    s.style.animationDelay = i * 0.045 + 's';
+    name.appendChild(s);
+  });
+
+  // Ngày cập nhật: lần thay đổi nội dung gần nhất (profile, video, ảnh, dự án… kể cả xoá).
+  // Lỗi / chưa có dữ liệu → dùng ngày build trang.
+  const fmt = (d: Date) => d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const timeEl = byId<HTMLTimeElement>('updated');
+  const setDate = (d: Date) => { timeEl.textContent = fmt(d); timeEl.dateTime = d.toISOString(); };
+  void SiteData.lastUpdated().then(d => setDate(d ?? new Date(document.lastModified)));
+  const profileP = SiteData.profile();
+
+  // FLIP: đặt tên ở giữa màn hình (to hơn), rồi thu về vị trí trên cùng
+  const stage = byId('stage');
+  const toCenter = () => {
+    name.style.transform = '';
+    const r = name.getBoundingClientRect();
+    const dx = innerWidth / 2 - (r.left + r.width / 2);
+    const dy = innerHeight / 2 - (r.top + r.height / 2);
+    const scale = Math.min(2.4, (innerWidth * 0.9) / r.width);
+    name.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+  };
+  stage.style.visibility = 'hidden';
+  toCenter();
+
+  const settle = () => {
+    name.style.transition = 'transform 1.1s cubic-bezier(.65,0,.35,1)';
+    name.style.transform = '';
+    stage.style.visibility = '';
+    // Chân dung bắt đầu hiện khi tên đã thu nhỏ được một nửa
+    setTimeout(() => {
+      document.body.classList.add('ready');
+      document.body.classList.remove('intro');
+    }, reduced ? 0 : 550);
+  };
+
+  const holdMs = reduced ? 0 : text.length * 45 + 1100;
+  void document.fonts.ready.then(() => {
+    toCenter(); // đo lại sau khi font đã tải
+    setTimeout(settle, holdMs);
+  });
+
+  // ===================== About / Contact =====================
+  const shortUrl = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  const linkItem = (label: string, text: string, href: string) => {
+    const item = el('li');
+    const a = el('a', null, text);
+    a.href = href;
+    if (/^https?:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
+    item.append(el('span', null, label), a);
+    return item;
+  };
+
+  void profileP.then(p => {
+    if (!p) return;
+
+    // ----- About -----
+    const img = byId<HTMLImageElement>('about-img');
+    if (p.fullName) {
+      byId('about-title').textContent = p.fullName;
+      img.alt = 'Chân dung ' + p.fullName;
+    }
+    byId('about-sub').textContent = p.title || '';
+
+    const photo = p.avatarUrl || p.coverUrl;
+    if (photo) { img.src = photo; byId('about-photo').hidden = false; }
+
+    // Đoạn trống (dòng trắng) tách thành nhiều đoạn; đoạn đầu làm câu mở đầu
+    const paras = (p.bio || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    if (paras.length) byId('about-bio').replaceChildren(...paras.map((t, i) => el('p', i === 0 ? 'lead' : null, t)));
+
+    const skills = p.skills ?? [];
+    byId('about-skills').replaceChildren(...skills.map(s => el('li', null, s)));
+    byId('about-skills-wrap').hidden = !skills.length;
+
+    if (p.email) {
+      const m = byId<HTMLAnchorElement>('about-mail');
+      m.textContent = p.email; m.href = 'mailto:' + p.email; m.hidden = false;
+    }
+    const socials = p.socialLinks ?? [];
+    byId('about-social').replaceChildren(...socials.map(s => {
+      const a = el('a', null, s.platform || shortUrl(s.url));
+      a.href = s.url; a.target = '_blank'; a.rel = 'noopener';
+      const item = el('li'); item.appendChild(a); return item;
+    }));
+
+    // ----- Contact -----
+    const links: HTMLElement[] = [];
+    if (p.email) links.push(linkItem('Email', p.email, 'mailto:' + p.email));
+    if (p.phone) links.push(linkItem('Điện thoại', p.phone, 'tel:' + p.phone.replace(/\s/g, '')));
+    socials.forEach(s => links.push(linkItem(s.platform, shortUrl(s.url), s.url)));
+    if (links.length) byId('contact-links').replaceChildren(...links);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.corner').forEach(btn => {
+    const dlg = byId<HTMLDialogElement>(btn.dataset.panel ?? '');
+    btn.addEventListener('click', () => {
+      document.querySelectorAll<HTMLDialogElement>('dialog.panel[open]').forEach(d => d.close());
+      dlg.showModal();
+      btn.setAttribute('aria-expanded', 'true');
+    });
+    dlg.addEventListener('close', () => btn.setAttribute('aria-expanded', 'false'));
+    dlg.querySelector('.x')?.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', e => {
+      const r = dlg.getBoundingClientRect();
+      if (e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dlg.close();
+    });
+  });
+
+  // Nút "Liên hệ hợp tác" trong About → chuyển sang panel Contact
+  byId('about-cta').addEventListener('click', () =>
+    document.querySelector<HTMLButtonElement>('.corner[data-panel="contact"]')?.click());
+
+  // Mở sẵn panel nếu URL là /#about hoặc /#contact — đợi intro chạy xong (body có class "ready")
+  const hash = location.hash.slice(1);
+  const hashBtn = /^(about|contact)$/.test(hash)
+    ? document.querySelector<HTMLButtonElement>(`.corner[data-panel="${hash}"]`)
+    : null;
+  if (hashBtn) {
+    const openPanel = () => setTimeout(() => hashBtn.click(), 700);
+    if (document.body.classList.contains('ready')) openPanel();
+    else {
+      const mo = new MutationObserver(() => {
+        if (document.body.classList.contains('ready')) { mo.disconnect(); openPanel(); }
+      });
+      mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
+  }
+</script>

@@ -1,0 +1,36 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+  /** Họ font Google ngoài Inter, vd ['Oswald:wght@400;500']. */
+  extraFonts?: string[];
+  bodyClass?: string;
+}
+
+const {
+  title,
+  description = 'Nguyễn Quốc Phong — Director, Editor, 1st AD.',
+  extraFonts = [],
+  bodyClass,
+} = Astro.props;
+
+const families = ['Inter:wght@400;500;600;700', ...extraFonts].map(f => 'family=' + f.replace(/ /g, '+')).join('&');
+const fontsHref = `https://fonts.googleapis.com/css2?${families}&display=swap`;
+---
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content={description}>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href={fontsHref} rel="stylesheet">
+<slot name="head" />
+</head>
+<body class={bodyClass}>
+<slot />
+</body>
+</html>

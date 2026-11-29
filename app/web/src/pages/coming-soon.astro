@@ -1,0 +1,155 @@
+---
+import Base from '../layouts/Base.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import '../styles/coming-soon.css';
+---
+<Base title="Coming Soon — Nguyễn Quốc Phong">
+  <SiteHeader current="coming-soon" />
+
+  <h1 class="sr-only">Coming Soon</h1>
+  <main class="grid" id="grid" aria-label="Dự án sắp ra mắt"></main>
+
+  <!-- Thông tin chi tiết + PDF -->
+  <div class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="d-title">
+    <article class="sheet" id="sheet">
+      <button class="x" id="d-close" type="button" aria-label="Đóng">×</button>
+      <div class="top">
+        <div class="poster" id="d-poster"></div>
+        <div class="info">
+          <p class="kicker" id="d-kicker">COMING SOON</p>
+          <h3 id="d-title"></h3>
+          <dl>
+            <div><dt>Loại dự án</dt><dd id="d-type"></dd></div>
+            <div><dt>Vai trò</dt><dd id="d-role"></dd></div>
+            <div><dt>Dự kiến</dt><dd id="d-expected"></dd></div>
+          </dl>
+          <section><h4>Mô tả</h4><p class="text" id="d-desc"></p></section>
+          <section><h4>Ê-kíp</h4><div class="crew" id="d-crew"></div></section>
+        </div>
+      </div>
+      <div class="docs">
+        <div class="docs-head">
+          <h4>Tài liệu PDF <span id="d-pdf-name"></span></h4>
+          <a id="d-pdf-open" href="#" target="_blank" rel="noopener" hidden>MỞ / TẢI PDF ↗</a>
+        </div>
+        <div id="d-pdf"></div>
+      </div>
+    </article>
+  </div>
+</Base>
+
+<script>
+  import { byId, el, pad, PH_SVG, renderCreditLines } from '../lib/dom';
+  import * as SiteData from '../lib/site-data';
+  import type { UpcomingProject } from '../lib/types';
+
+  type Project = UpcomingProject & { index: number };
+
+  function poster(box: HTMLElement, p: Project): void {
+    box.replaceChildren();
+    if (p.coverUrl) {
+      const img = el('img');
+      img.src = p.coverUrl; img.alt = ''; img.loading = 'lazy';
+      box.appendChild(img);
+    } else {
+      box.innerHTML = PH_SVG + `<span class="num">${pad(p.index)}</span>`;
+    }
+  }
+
+  // ---------- Dữ liệu ----------
+  async function load(): Promise<Project[]> {
+    try {
+      const list = await SiteData.upcoming();
+      return list.map((p, i) => ({ ...p, index: i + 1 }));
+    } catch {
+      return [];
+    }
+  }
+
+  // ---------- Lưới ----------
+  const grid = byId('grid');
+  const reveal = new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); }
+  }), { threshold: 0.1 });
+
+  function render(projects: Project[]): void {
+    grid.replaceChildren(...projects.map((p, i) => {
+      const b = el('button', 'card');
+      b.type = 'button';
+      b.style.transitionDelay = (i % 4) * 0.07 + 's';
+      const ph = el('div', 'poster');
+      poster(ph, p);
+      const hint = el('span', 'hint', 'XEM CHI TIẾT');
+      hint.setAttribute('aria-hidden', 'true');
+      ph.appendChild(hint);
+      b.append(ph, el('h2', null, p.title), el('p', null, [p.projectType, p.expected].filter(Boolean).join(' · ')));
+      b.addEventListener('click', () => openDetail(p));
+      reveal.observe(b);
+      return b;
+    }));
+  }
+
+  // ---------- Chi tiết + PDF ----------
+  const detail = byId('detail');
+  let lastFocus: Element | null = null;
+
+  function openDetail(p: Project): void {
+    lastFocus = document.activeElement;
+    poster(byId('d-poster'), p);
+    byId('d-kicker').textContent = ['Coming soon', p.expected].filter(Boolean).join(' · ');
+    byId('d-title').textContent = p.title;
+    byId('d-type').textContent = p.projectType || '—';
+    byId('d-role').textContent = p.role || '—';
+    byId('d-expected').textContent = p.expected || '—';
+    byId('d-desc').textContent = p.description || '—';
+    byId('d-crew').replaceChildren(...renderCreditLines(p.credits, 'text'));
+
+    // Nơi chứa PDF: xem ngay trong trang, có nút mở tab mới / tải về
+    const box = byId('d-pdf'), open = byId<HTMLAnchorElement>('d-pdf-open');
+    if (p.pdfUrl) {
+      const frame = el('iframe', 'pdf');
+      frame.src = p.pdfUrl; frame.title = 'Tài liệu PDF: ' + p.title;
+      box.replaceChildren(frame);
+      open.href = p.pdfUrl; open.hidden = false;
+      byId('d-pdf-name').textContent = [p.pdfFileName, p.pdfSizeText].filter(Boolean).join(' · ');
+    } else {
+      box.innerHTML = `<div class="pdf-empty"><div>
+        <svg class="ico" viewBox="0 0 24 24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+        <p>CHƯA CÓ FILE PDF</p></div></div>`;
+      open.hidden = true;
+      byId('d-pdf-name').textContent = '';
+    }
+
+    byId('sheet').scrollTop = 0;
+    detail.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    history.replaceState(null, '', '#project-' + p.index);
+    byId('d-close').focus();
+  }
+
+  function closeDetail(): void {
+    if (!detail.classList.contains('open')) return;
+    detail.classList.remove('open');
+    document.body.style.overflow = '';
+    history.replaceState(null, '', location.pathname);
+    setTimeout(() => { if (!detail.classList.contains('open')) byId('d-pdf').replaceChildren(); }, 350);
+    if (lastFocus instanceof HTMLElement) lastFocus.focus();
+  }
+
+  byId('d-close').addEventListener('click', closeDetail);
+  detail.addEventListener('click', e => { if (e.target === detail) closeDetail(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+
+  void load().then(projects => {
+    // Chưa có dự án: chỉ hiện dòng thông báo
+    if (!projects.length) {
+      grid.replaceWith(el('p', 'empty-note', 'Hiện chưa có sản phẩm'));
+      return;
+    }
+    render(projects);
+    // Link chia sẻ dạng #project-2 → mở sẵn dự án đó
+    const m = location.hash.match(/^#project-(\d+)$/);
+    const target = m ? projects[+m[1] - 1] : undefined;
+    if (target) openDetail(target);
+  });
+</script>

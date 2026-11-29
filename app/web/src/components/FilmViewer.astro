@@ -1,0 +1,70 @@
+---
+// Trình xem phim toàn màn hình — dùng chung cho Director, Editor, 1st AD.
+// Đặt <FilmViewer /> cuối trang; điều khiển bằng lib/viewer.ts.
+import '../styles/viewer.css';
+
+const TEASER = 15;
+---
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="v-title">
+  <div class="v-stage" id="v-stage"></div>
+
+  <div class="v-top">
+    <div>
+      <h2 id="v-title"></h2>
+      <small id="v-sub"></small>
+    </div>
+    <button class="v-btn" id="v-close" type="button" aria-label="Đóng">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+
+  <div class="v-bottom">
+    <div class="v-progress" id="v-progress" aria-hidden="true"><i></i></div>
+    <span class="v-time" id="v-time">TEASER · {TEASER}s</span>
+    <div class="v-actions">
+      <button class="v-btn" id="v-sound" type="button" aria-pressed="true" aria-label="Tắt tiếng">
+        <svg class="alt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+        <svg class="main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+      </button>
+      <button class="v-btn" id="v-link-btn" type="button" aria-expanded="false" aria-controls="v-link" aria-label="Link phim">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>
+      </button>
+      <button class="v-btn" id="v-info-btn" type="button" aria-expanded="false" aria-controls="detail" aria-label="Thông tin chi tiết phim">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/><circle cx="12" cy="12" r="10"/></svg>
+      </button>
+
+      <div class="v-link" id="v-link" role="region" aria-label="Link phim">
+        <span class="lbl">Xem phim đầy đủ</span>
+        <div id="v-link-watch"></div>
+        <span class="lbl">Chia sẻ link</span>
+        <div class="copy-row">
+          <input id="v-link-share" type="text" readonly aria-label="Link chia sẻ">
+          <button id="v-link-copy" type="button">SAO CHÉP</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="detail" id="detail">
+    <article class="detail-card" role="document" aria-labelledby="d-title">
+      <button class="x" id="d-close" type="button" aria-label="Đóng thông tin">×</button>
+      <div class="d-info">
+        <p class="kicker" id="d-kicker"></p>
+        <h3 id="d-title"></h3>
+        <dl>
+          <div><dt>Thể loại</dt><dd id="d-genre"></dd></div>
+          <div><dt>Vai trò</dt><dd id="d-role"></dd></div>
+          <div><dt>Thời gian</dt><dd id="d-time"></dd></div>
+          <div><dt>Thời lượng</dt><dd id="d-duration"></dd></div>
+        </dl>
+        <section><h4>Mô tả</h4><p class="text" id="d-desc"></p></section>
+        <section><h4>Ê-kíp</h4><div class="credits" id="d-credits"></div></section>
+        <p class="end" aria-hidden="true">— THE END —</p>
+      </div>
+      <div class="d-media" aria-label="Hình ảnh phim">
+        <h4>Hình ảnh <span id="d-count"></span></h4>
+        <div class="gallery" id="d-gallery"></div>
+      </div>
+    </article>
+  </div>
+</div>

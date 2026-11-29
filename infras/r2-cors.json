@@ -1,0 +1,23 @@
+[
+  {
+    "AllowedOrigins": [
+      "https://phongdirects.com",
+      "https://www.phongdirects.com",
+      "https://thankful-sky-0b5791700.6.azurestaticapps.net",
+      "http://localhost:4321"
+    ],
+    "AllowedMethods": [
+      "GET",
+      "HEAD"
+    ],
+    "AllowedHeaders": [
+      "*"
+    ],
+    "ExposeHeaders": [
+      "ETag",
+      "Content-Length",
+      "Content-Range"
+    ],
+    "MaxAgeSeconds": 3600
+  }
+]

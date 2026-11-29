@@ -43,6 +43,17 @@ namespace Portfolio_Phong.Services
             return await MapAsync<VideoDto>(video, includeVideoUrl: true, ct);
         }
 
+        public async Task<List<VideoDto>> GetAllPublicDetailedAsync(CancellationToken ct = default)
+        {
+            var videos = await Video.OrderForDisplay(Video.QueryPublic(_db.Videos.AsNoTracking().Include(v => v.Images)))
+                .AsSplitQuery()
+                .ToListAsync(ct);
+
+            var result = new List<VideoDto>(videos.Count);
+            foreach (var v in videos) result.Add(await MapAsync<VideoDto>(v, includeVideoUrl: true, ct));
+            return result;
+        }
+
         public Task<List<string>> GetCategoriesAsync(CancellationToken ct = default)
             => Video.QueryPublic(_db.Videos.AsNoTracking())
                     .Where(v => v.Category != null)

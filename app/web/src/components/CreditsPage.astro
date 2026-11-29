@@ -1,0 +1,52 @@
+---
+// Trang credits chạy như cuối phim (Editor, 1st AD). Điều khiển bằng lib/credits.ts.
+import Base from '../layouts/Base.astro';
+import SiteHeader from './SiteHeader.astro';
+import type { Page } from '../lib/nav';
+import FilmViewer from './FilmViewer.astro';
+import '../styles/credits.css';
+
+interface Props {
+  page: Page;
+  title: string;
+  heading: string;
+  /** Đúng tên Vai trò / Category trong admin. */
+  category: string;
+  /** Số giây mỗi dự án đi qua giữa khung (mặc định 3). */
+  clip?: number;
+  /** Chỉ hiện tên mục + tên phim, dùng font Oswald + Cormorant. */
+  minimal?: boolean;
+}
+
+const { page, title, heading, category, clip = 3, minimal = false } = Astro.props;
+const extraFonts = minimal ? ['Oswald:wght@400;500', 'Cormorant Garamond:wght@500;600'] : [];
+---
+<Base title={title} extraFonts={extraFonts} bodyClass={minimal ? 'minimal' : undefined}>
+  <div class="bg" id="bg" aria-hidden="true"></div>
+  <div class="shade" aria-hidden="true"></div>
+
+  <SiteHeader current={page} />
+
+  <div class="window" id="window" data-category={category} data-clip={clip} data-minimal={minimal ? '1' : undefined}>
+    <main class="roll" id="roll">
+      <h1 class="sr-only">{heading}</h1>
+      <div id="sections"></div>
+    </main>
+  </div>
+
+  <div class="bar">
+    <p class="now" id="now" aria-live="polite"></p>
+    <div class="progress" id="progress" aria-hidden="true"><i></i></div>
+    <span class="sec" id="sec">{clip}s</span>
+  </div>
+
+  <FilmViewer />
+</Base>
+
+<script>
+  import { initCredits } from '../lib/credits';
+  import { byId } from '../lib/dom';
+
+  const { category = 'Editor', clip, minimal } = byId('window').dataset;
+  initCredits({ category, clip: Number(clip) || 3, minimal: minimal === '1' });
+</script>

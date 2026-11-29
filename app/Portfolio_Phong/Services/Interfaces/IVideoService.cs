@@ -12,6 +12,9 @@ namespace Portfolio_Phong.Services.Interfaces
         Task<PagedResult<VideoDto>> SearchPublicAsync(VideoQuery query, CancellationToken ct = default);
         Task<VideoDto> GetPublicAsync(int id, CancellationToken ct = default);
         Task<List<string>> GetCategoriesAsync(CancellationToken ct = default);
+
+        /// <summary>Toàn bộ video public, đủ chi tiết (URL video + ảnh phim) — dùng để dựng snapshot.json.</summary>
+        Task<List<VideoDto>> GetAllPublicDetailedAsync(CancellationToken ct = default);
         Task IncrementViewAsync(int id, CancellationToken ct = default);
 
         // ----- Admin: truy vấn -----

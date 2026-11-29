@@ -1,0 +1,21 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Không tìm thấy trang — Nguyễn Quốc Phong">
+  <main class="nf">
+    <p class="code">404</p>
+    <p>Không tìm thấy trang này.</p>
+    <a href="/">← VỀ TRANG CHỦ</a>
+  </main>
+</Base>
+
+<style>
+  :global(body) { margin: 0; font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #111; }
+  .nf {
+    min-height: 100vh; display: grid; place-content: center; text-align: center; gap: 14px;
+    font-size: 13px; letter-spacing: .12em;
+  }
+  .code { font-size: 48px; font-weight: 700; letter-spacing: .2em; }
+  a { color: #111; font-weight: 600; letter-spacing: .26em; text-decoration: none; }
+  a:hover { color: #e0322b; }
+</style>

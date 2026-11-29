@@ -1,0 +1,27 @@
+---
+// Nút BACK + tên + menu vai trò ở đầu các trang con. Kiểu chữ do CSS của từng trang quyết định.
+import type { Page } from '../lib/nav';
+
+interface Props {
+  current: Page;
+}
+
+const { current } = Astro.props;
+
+const links: { page: Page; href: string; label: string }[] = [
+  { page: 'director', href: '/director.html', label: 'DIRECTOR' },
+  { page: 'editor', href: '/editor.html', label: 'EDITOR' },
+  { page: '1st-ad', href: '/1st-ad.html', label: '1ST AD' },
+  { page: 'coming-soon', href: '/coming-soon.html', label: 'COMING SOON' },
+];
+---
+<a class="back" href="/">← BACK</a>
+
+<header>
+  <a class="name" href="/">NGUYỄN QUỐC PHONG</a>
+  <ul class="roles">
+    {links.map(l => (
+      <li><a href={l.href} aria-current={l.page === current ? 'page' : undefined}>{l.label}</a></li>
+    ))}
+  </ul>
+</header>

@@ -565,13 +565,13 @@ namespace Portfolio_Phong.Models
         public const string SectionName = "VideoUpload";
 
         /// <summary>Dung lượng video tối đa (MB). Web chỉ lưu clip ngắn, video đầy đủ đặt trên YouTube.</summary>
-        public long MaxVideoSizeMB { get; set; } = 100;
+        public long MaxVideoSizeMB { get; set; } = 130;
 
         /// <summary>Dung lượng thumbnail tối đa (MB).</summary>
         public long MaxThumbnailSizeMB { get; set; } = 5;
 
         /// <summary>Video lớn hơn mức này không được upload qua server, phải upload thẳng lên R2 (MB).</summary>
-        public long MaxServerUploadSizeMB { get; set; } = 100;
+        public long MaxServerUploadSizeMB { get; set; } = 130;
     }
 
     public enum VideoStatus

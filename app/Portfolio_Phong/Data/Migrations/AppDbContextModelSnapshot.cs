@@ -80,6 +80,19 @@ namespace Portfolio_Phong.Data.Migrations
                     b.ToTable("PersonalProfiles");
                 });
 
+            modelBuilder.Entity("Portfolio_Phong.Models.SiteState", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LastUpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SiteStates");
+                });
+
             modelBuilder.Entity("Portfolio_Phong.Models.SocialLink", b =>
                 {
                     b.Property<int>("Id")

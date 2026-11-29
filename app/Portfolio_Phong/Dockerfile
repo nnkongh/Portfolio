@@ -19,11 +19,13 @@ COPY Portfolio_Phong.csproj ./
 RUN dotnet restore Portfolio_Phong.csproj
 
 COPY . .
-RUN dotnet publish Portfolio_Phong.csproj \
+# Xoá bin/obj lỡ bị copy từ máy Windows (chứa đường dẫn NuGet của Windows → lỗi ResolvePackageAssets),
+# rồi publish (tự restore lại — package đã có trong cache từ layer restore ở trên nên rất nhanh)
+RUN rm -rf bin obj \
+    && dotnet publish Portfolio_Phong.csproj \
         -c Release \
         -o /app/publish \
-        --no-restore \
-        /p:UseAppHost=false
+        -p:UseAppHost=false
 
 # -----------------------------------------------------------------------------
 #  Stage 2: runtime (chỉ ASP.NET runtime, không có SDK)

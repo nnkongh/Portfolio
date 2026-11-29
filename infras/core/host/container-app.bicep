@@ -40,6 +40,9 @@ param secrets object
 @description('Map env var name → secret name: [{ name: \'ConnectionStrings__DefaultConnection\', secretRef: \'sql-connection-string\' }]')
 param secretEnvVars array = []
 
+@description('Custom domains đã gắn: [{ name: \'phongdirects.com\', certificateName: \'mc-...\' }]. certificateName là managed certificate trong environment.')
+param customDomains array = []
+
 var useQuickstart = empty(containerImage)
 var image = useQuickstart ? 'mcr.microsoft.com/k8se/quickstart:latest' : containerImage
 var port = useQuickstart ? 80 : targetPort
@@ -63,6 +66,11 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: port
         transport: 'auto'
         allowInsecure: false
+        customDomains: [for d in customDomains: {
+          name: d.name
+          certificateId: '${containerAppEnvId}/managedCertificates/${d.certificateName}'
+          bindingType: 'SniEnabled'
+        }]
       }
       registries: [
         {

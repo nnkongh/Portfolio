@@ -52,7 +52,7 @@
   <fieldset>
     <legend>Đăng video mới</legend>
     <form id="up-form">
-      <label>File video (MP4, MOV, WebM… tối đa 100 MB) <input type="file" id="up-file" accept="video/*" required></label>
+      <label>File video (MP4, MOV, WebM… tối đa 130 MB) <input type="file" id="up-file" accept="video/*" required></label>
       <label>Ảnh bìa (không bắt buộc, JPG/PNG/WebP ≤ 5 MB) <input type="file" id="up-cover" accept=".jpg,.jpeg,.png,.webp"></label>
       <div id="up-fields"></div>
       <p><button type="submit" id="up-btn">Đăng</button></p>
@@ -447,7 +447,7 @@
       const file = $('up-file').files[0];
       const cover = $('up-cover').files[0];
       if (!file) throw new Error('Hãy chọn file video.');
-      if (file.size > 100 * MB) throw new Error('Video không được lớn hơn 100 MB.');
+      if (file.size > 130 * MB) throw new Error('Video không được lớn hơn 130 MB.');
       if (cover && imageProblem(cover)) throw new Error(imageProblem(cover));
 
       const created = await api(VAPI, {

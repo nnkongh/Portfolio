@@ -1,0 +1,63 @@
+# Build giao diện (app/web, Astro) và đẩy lên Azure Static Web Apps.
+#
+# Cần cấu hình trong GitHub → Settings → Secrets and variables → Actions:
+#   Secret   AZURE_STATIC_WEB_APPS_API_TOKEN   az staticwebapp secrets list -n swa-portfolio-prod -g rg-portfolio-prod --query properties.apiKey -o tsv
+#   Variable PUBLIC_API_BASE                    vd https://api.phongdirects.com
+#   Variable PUBLIC_SNAPSHOT_URL                vd https://media.phongdirects.com/site/snapshot.json
+name: web
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'app/web/**', '.github/workflows/web.yml' ]
+  pull_request:
+    types: [ opened, synchronize, reopened, closed ]
+    branches: [ main ]
+    paths: [ 'app/web/**', '.github/workflows/web.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write   # để SWA comment link môi trường preview vào PR
+
+jobs:
+  deploy:
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run build
+        env:
+          PUBLIC_API_BASE: ${{ vars.PUBLIC_API_BASE }}
+          PUBLIC_SNAPSHOT_URL: ${{ vars.PUBLIC_SNAPSHOT_URL }}
+
+      - name: Deploy lên Static Web Apps
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: upload
+          app_location: app/web/dist
+          skip_app_build: true
+          skip_api_build: true
+
+  close-preview:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: close

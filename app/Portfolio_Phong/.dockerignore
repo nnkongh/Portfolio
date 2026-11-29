@@ -1,7 +1,11 @@
-**/bin/
-**/obj/
-**/.vs/
-**/.vscode/
+bin
+obj
+.vs
+.vscode
+**/bin
+**/obj
+**/.vs
+**/.vscode
 **/*.user
 **/*.http
 **/node_modules/
@@ -9,7 +13,7 @@
 **/.gitignore
 
 # Dữ liệu dev (lưu trữ local) — không đưa vào image
-App_Data/
+App_Data
 
 # Cấu hình dev
 appsettings.Development.json

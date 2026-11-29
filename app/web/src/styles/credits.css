@@ -95,6 +95,24 @@ header > * { pointer-events: auto; }
 .item .pname { display: block; font-size: 16px; font-weight: 700; letter-spacing: .4em; padding-left: .4em; word-spacing: -.3em; text-transform: uppercase; line-height: 1.5; }
 .item .role { display: block; margin-top: 8px; font-size: 9.5px; font-weight: 600; letter-spacing: .4em; padding-left: .4em; text-transform: uppercase; color: var(--mute); }
 .item .who { display: block; margin-top: 4px; font-size: 13px; font-weight: 500; letter-spacing: .3em; padding-left: .3em; }
+/* Trang gọn (Editor): chỉ tên mục + tên phim, không gạch dưới tiêu đề mục, các dòng sát nhau hơn,
+   chuyển video cắt thẳng (không mờ dần) */
+.minimal .slide { transition: none; }
+.minimal .section { margin-bottom: 3vh; }
+/* Tên mục: Oswald (chữ đứng, hẹp) */
+.minimal .section > h2 {
+  border-bottom: 0; padding-bottom: 0; margin-bottom: 0; line-height: 1.1;
+  font-family: 'Oswald', var(--font); font-weight: 500; font-size: clamp(13px, 1.2vw, 15px); letter-spacing: .45em;
+}
+.minimal .item { padding: .5vh 0; }
+.minimal .section > h2 + .item { padding-top: 0; }   /* tên phim đầu tiên sát ngay dưới tên mục */
+/* Tên phim: Cormorant Garamond (chữ có chân, kiểu credits điện ảnh), nhỏ hơn */
+.minimal .item .pname {
+  font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600;
+  font-size: 13px; letter-spacing: .22em; padding-left: .22em; word-spacing: 0;
+}
+/* Khung credits ngắn lại, nằm giữa màn hình: chữ hiện ra và biến mất quanh khoảng giữa */
+.minimal .window { top: max(var(--win-top, 0px), 32vh); bottom: 32vh; }
 /* Mỗi bản danh sách giữ trọn margin bên trong → các vòng nối khít nhau */
 #sections, .loop-copy { display: flow-root; }
 
@@ -115,3 +133,11 @@ header > * { pointer-events: auto; }
 .sec { font-size: 11px; letter-spacing: .16em; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (max-width: 560px) { .now span { display: none; } }
+
+/* ================= CHƯA CÓ SẢN PHẨM ================= */
+.empty-note {
+  position: fixed; inset: 0; z-index: 5;
+  display: grid; place-items: center; pointer-events: none;
+  font-size: 12px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase;
+  color: var(--mute);
+}

@@ -26,7 +26,7 @@ param useFreeOffer bool = true
 
 @description('Số phút không hoạt động trước khi DB serverless tự pause (tối thiểu 15)')
 @minValue(15)
-param autoPauseDelayMinutes int = 15
+param autoPauseDelayMinutes int = 60
 
 resource sqlServer 'Microsoft.Sql/servers@2023-08-01-preview' = {
   name: sqlServerName

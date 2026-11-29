@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
@@ -35,8 +36,9 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("Thiếu cấu hình ConnectionStrings:DefaultConnection.");
 
-builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));   // retry lỗi tạm thời (Azure SQL)
+builder.Services.AddDbContext<AppDbContext>((sp, o) => o
+    .UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure())      // retry lỗi tạm thời (Azure SQL)
+    .AddInterceptors(sp.GetRequiredService<SiteSnapshotInterceptor>()));    // nội dung đổi → dựng lại snapshot.json
 
 // ---------------------------------------------------------------------------
 //  Cloudflare R2 (API tương thích S3)
@@ -61,6 +63,15 @@ else
 builder.Services.AddScoped<IVideoService, VideoService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IUpcomingService, UpcomingService>();
+
+// Static JSON API: snapshot.json trên R2 cho giao diện đọc thẳng, không cần gọi API
+builder.Services.AddSingleton<SiteSnapshotPublisher>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SiteSnapshotPublisher>());
+builder.Services.AddSingleton<SiteSnapshotInterceptor>();
+
+// /health = app đã chạy (không chạm DB) · /health/ready = DB đã sẵn sàng (đồng thời đánh thức Azure SQL serverless)
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: new[] { "ready" });
 
 // ---------------------------------------------------------------------------
 //  Web API
@@ -129,6 +140,8 @@ app.UseStaticFiles();
 app.UseCors();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
 
 if (useLocalStorage)
 {

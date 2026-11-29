@@ -50,7 +50,7 @@ header { text-align: center; padding-top: clamp(20px, 4vh, 40px); }
      - khung ngang: rộng ít nhất ~48% trang
      - khung dọc 9:16: rộng ~34% trang, nhưng không cao quá 80% màn hình
    Các hàng căn trái / phải / giữa xen kẽ để tạo nhịp so le. */
-.reel { width: min(1280px, 92vw); margin: clamp(36px, 7vh, 72px) auto 120px; display: grid; gap: clamp(40px, 6vw, 88px); }
+.reel { width: min(1440px, 95vw); margin: clamp(36px, 7vh, 72px) auto 120px; display: grid; gap: clamp(40px, 6vw, 88px); }
 .row { display: flex; gap: var(--gap); align-items: flex-start; justify-content: space-between; }
 .row.end    { justify-content: flex-end; }
 .row.center { justify-content: center; }
@@ -82,40 +82,28 @@ header { text-align: center; padding-top: clamp(20px, 4vh, 40px); }
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
   background: #000;
 }
-.tag {
-  position: absolute; top: 10px; left: 12px;
-  font-size: 11px; font-weight: 600; letter-spacing: .18em; color: var(--ink);
-}
-.frame.has-video .tag { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5);
-}
 .ratio {
   position: absolute; bottom: 12px; left: 12px;
   font-size: 10px; letter-spacing: .2em; color: var(--mute);
 }
 .frame.has-video .ratio { display: none; }
 
-/* ---------- Nút thông tin phim ---------- */
+/* ---------- Nút INFO (dưới khung, bên phải) ---------- */
 .info-btn {
-  position: absolute; right: 10px; bottom: 10px; z-index: 3;
-  width: 38px; height: 38px; border-radius: 50%;
-  display: grid; place-items: center;
-  background: #fff; color: var(--ink);
-  border: 1.5px solid var(--ink); cursor: pointer;
-  transition: background .2s, color .2s, transform .2s;
+  flex: none; padding: 2px 0; background: none; border: 0; cursor: pointer;
+  font-size: 11px; font-weight: 600; letter-spacing: .24em; padding-left: .24em;
+  color: var(--mute); border-bottom: 1px solid transparent;
+  transition: color .2s, border-color .2s;
 }
-.info-btn:hover { transform: scale(1.08); }
+.info-btn:hover { color: var(--ink); }
 .info-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.info-btn[aria-expanded="true"] { background: var(--ink); color: #fff; }
-.info-btn svg { width: 18px; height: 18px; }
-.info-btn .close-ico { display: none; }
-.info-btn[aria-expanded="true"] .close-ico { display: block; }
-.info-btn[aria-expanded="true"] .info-ico { display: none; }
+.info-btn[aria-expanded="true"] { color: var(--ink); border-color: var(--ink); }
 
-/* Popup thông tin nhỏ, nền trắng hơi đục (mờ kính), bật lên từ nút ⓘ */
+/* Popup thông tin nhỏ ở góc phải dưới khung, bật lên khi bấm INFO */
 .info {
-  position: absolute; right: 10px; bottom: 58px; z-index: 2;
+  position: absolute; right: 10px; bottom: 10px; z-index: 2;
   width: min(300px, calc(100% - 20px));
-  max-height: calc(100% - 78px);
+  max-height: calc(100% - 20px);
   overflow-y: auto;
   padding: 16px 18px;
   background: #fff;
@@ -148,20 +136,28 @@ header { text-align: center; padding-top: clamp(20px, 4vh, 40px); }
   font-size: 9.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #6b6b6b;
 }
 
-.caption { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.caption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 10px; }
 .caption h2 { font-size: 14px; font-weight: 600; letter-spacing: .02em; }
-.caption span { font-size: 12px; color: var(--mute); white-space: nowrap; }
 .caption a { color: inherit; }
 
 .frame { cursor: pointer; }
 .frame:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+/* Icon play tròn, hơi trong suốt, luôn nằm giữa khung; rõ hơn khi rê chuột */
 .frame .play-hint {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.9);
-  font-size: 11px; font-weight: 600; letter-spacing: .24em;
-  padding: 9px 14px; border: 1.5px solid var(--ink); background: #fff;
-  opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; white-space: nowrap;
+  position: absolute; left: 50%; top: 50%; z-index: 1;
+  width: clamp(38px, 4vw, 54px); aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .55);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  color: rgba(255, 255, 255, .85);
+  opacity: .75; transform: translate(-50%, -50%);
+  transition: opacity .25s, transform .25s, background .25s;
+  pointer-events: none;
 }
-.frame:hover .play-hint { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.frame .play-hint svg { width: 46%; height: 46%; fill: currentColor; margin-left: 6%; }
+.frame:not(.has-video) .play-hint { color: var(--ink); border-color: var(--ink); background: none; }
+.frame:hover .play-hint { opacity: 1; background: rgba(255, 255, 255, .26); transform: translate(-50%, -50%) scale(1.06); }
 .frame.open .play-hint { opacity: 0; }
 
 /* Màn hình hẹp: mỗi khung chiếm cả hàng để vẫn đủ lớn */

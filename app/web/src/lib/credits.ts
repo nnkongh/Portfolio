@@ -132,8 +132,12 @@ export function initCredits({ category, clip = 3, minimal = false }: CreditsOpti
   // ---------- Video nền: lặp đoạn CLIP giây ----------
   function loopClip(v: HTMLVideoElement, p: Project): void {
     let start = p.start;
+    v.dataset.start = String(start);
     const seek = () => { try { v.currentTime = start; } catch { /* chưa có metadata */ } };
-    v.addEventListener('loadedmetadata', () => { if (start >= (v.duration || 0)) start = 0; seek(); });
+    v.addEventListener('loadedmetadata', () => {
+      if (start >= (v.duration || 0)) { start = 0; v.dataset.start = '0'; }
+      seek();
+    });
     v.addEventListener('timeupdate', () => {
       const end = Math.min(start + clip, v.duration || Infinity);
       if (v.currentTime >= end - 0.05 || v.currentTime < start - 0.5) seek();
@@ -153,12 +157,44 @@ export function initCredits({ category, clip = 3, minimal = false }: CreditsOpti
     return p;
   };
 
+  // Gán src (và mức tải trước) cho video thứ k. 'auto' = tải sẵn để chuyển sang là có hình ngay.
+  async function prepare(k: number, preload: 'auto' | 'metadata'): Promise<HTMLVideoElement | null> {
+    const v = slides[k]?.querySelector('video');
+    if (!v) return null;
+    if (preload === 'auto') v.preload = 'auto';
+    else if (v.preload === 'none') v.preload = 'metadata';
+    if (!v.src) { const url = await videoUrl(projects[k].id); if (url && !v.src) v.src = url; }
+    return v;
+  }
+
+  // Đã có khung hình ở đúng điểm bắt đầu đoạn preview (không còn đang tua)
+  const hasFrame = (v: HTMLVideoElement) =>
+    v.readyState >= 2 && !v.seeking && v.currentTime >= Number(v.dataset.start || 0) - 0.5;
+
+  // Chờ video có hình rồi mới gọi done; quá lâu thì vẫn chuyển để không kẹt ở phim cũ
+  function whenFrame(v: HTMLVideoElement, done: () => void): void {
+    if (hasFrame(v)) { done(); return; }
+    const events = ['loadeddata', 'seeked', 'canplay', 'playing', 'timeupdate'] as const;
+    const finish = () => { clearTimeout(timer); events.forEach(ev => v.removeEventListener(ev, check)); done(); };
+    const check = () => { if (hasFrame(v)) finish(); };
+    const timer = setTimeout(finish, 4000);
+    events.forEach(ev => v.addEventListener(ev, check));
+  }
+
+  // Slide đang hiện trên màn hình; có thể chậm hơn `active` một nhịp trong lúc phim mới còn tải
+  let shown = -1;
+  function show(i: number): void {
+    if (shown === i) return;
+    shown = i;
+    slides.forEach((s, k) => s.classList.toggle('on', k === i));
+    slides.forEach((s, k) => { if (k !== i) s.querySelector('video')?.pause(); });
+  }
+
   async function setActive(i: number): Promise<void> {
     if (i === active || i < 0) return;
     active = i;
     const p = projects[i];
     allItems.forEach(e => e.classList.toggle('on', +(e.dataset.i ?? -1) === i));
-    slides.forEach((s, k) => s.classList.toggle('on', k === i));
 
     const sec = SECTIONS.find(s => s.key === p.section);
     const now = byId('now');
@@ -169,15 +205,31 @@ export function initCredits({ category, clip = 3, minimal = false }: CreditsOpti
     progress.classList.remove('demo');
     byId('sec').textContent = clip + 's';
 
-    slides.forEach((s, k) => { const v = s.querySelector('video'); if (v && k !== i) v.pause(); });
-    const v = slides[i].querySelector('video');
+    const v = await prepare(i, 'auto');
+    if (active !== i) return;             // đã lướt sang phim khác trong lúc chờ URL
     if (v) {
-      if (!v.src) { const url = await videoUrl(p.id); if (url) v.src = url; }
-      if (active === i && !viewerOpen()) v.play().catch(() => {});
+      // Phim cũ vẫn chạy tiếp cho tới khi phim mới có hình → cắt thẳng, không có khung đen
+      if (!viewerOpen()) v.play().catch(() => {});
+      whenFrame(v, () => {
+        if (active !== i) return;
+        show(i);
+        if (!viewerOpen()) v.play().catch(() => {});
+        preloadAround(i);
+      });
     } else {
+      show(i);
       void progress.offsetWidth;          // chạy lại animation thanh thời gian
       progress.classList.add('demo');
+      preloadAround(i);
     }
+  }
+
+  // Credits tự chạy xuống → tải sẵn phim kế tiếp; phim trước chỉ lấy metadata (phòng khi cuộn ngược)
+  function preloadAround(i: number): void {
+    const n = slides.length;
+    if (n < 2) return;
+    void prepare((i + 1) % n, 'auto');
+    void prepare((i - 1 + n) % n, 'metadata');
   }
 
   // ---------- Khung credits ----------

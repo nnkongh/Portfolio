@@ -3,7 +3,8 @@
 import type { Page } from '../lib/nav';
 
 interface Props {
-  current: Page;
+  /** Trang đang mở trong menu vai trò; bỏ trống ở trang không thuộc menu (vd About). */
+  current?: Page;
 }
 
 const { current } = Astro.props;

@@ -1,0 +1,94 @@
+---
+// Trang About riêng (trước đây là bảng trượt ra ở trang chủ).
+import Base from '../layouts/Base.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import '../styles/about.css';
+
+const roles = [
+  { href: '/director.html', label: 'Director' },
+  { href: '/editor.html', label: 'Editor' },
+  { href: '/1st-ad.html', label: '1st AD' },
+];
+---
+<Base title="About — Nguyễn Quốc Phong">
+  <SiteHeader />
+
+  <main class="about" aria-labelledby="about-title">
+    <figure class="about-photo rv" style="--i:0" id="about-photo" hidden>
+      <img id="about-img" alt="Chân dung Nguyễn Quốc Phong">
+    </figure>
+
+    <div class="about-body">
+      <p class="eyebrow rv" style="--i:1">About</p>
+      <h1 class="about-name rv" style="--i:2" id="about-title">Nguyễn Quốc Phong</h1>
+      <p class="sub rv" style="--i:3" id="about-sub"></p>
+
+      <div class="about-bio rv" style="--i:4" id="about-bio">
+        <p class="muted">Đang cập nhật…</p>
+      </div>
+
+      <section class="about-block rv" style="--i:5" aria-labelledby="about-roles-h">
+        <h2 id="about-roles-h">Vai trò</h2>
+        <ol class="about-roles">
+          {roles.map((r, i) => (
+            <li><a href={r.href}><span class="num">{String(i + 1).padStart(2, '0')}</span><span>{r.label}</span><span class="arrow" aria-hidden="true">→</span></a></li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="about-block rv" style="--i:6" id="about-skills-wrap" aria-labelledby="about-skills-h" hidden>
+        <h2 id="about-skills-h">Kỹ năng &amp; công cụ</h2>
+        <ul class="tags" id="about-skills"></ul>
+      </section>
+
+      <footer class="about-foot rv" style="--i:7">
+        <div class="about-reach">
+          <a id="about-mail" hidden></a>
+          <ul class="about-social" id="about-social"></ul>
+        </div>
+        <a class="about-cta" href="/#contact">Liên hệ hợp tác <span aria-hidden="true">→</span></a>
+      </footer>
+    </div>
+  </main>
+</Base>
+
+<script>
+  import { byId, el } from '../lib/dom';
+  import * as SiteData from '../lib/site-data';
+
+  const shortUrl = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+
+  void SiteData.profile().then(p => {
+    if (p) {
+      const img = byId<HTMLImageElement>('about-img');
+      if (p.fullName) {
+        byId('about-title').textContent = p.fullName;
+        img.alt = 'Chân dung ' + p.fullName;
+      }
+      byId('about-sub').textContent = p.title || '';
+
+      const photo = p.avatarUrl || p.coverUrl;
+      if (photo) { img.src = photo; byId('about-photo').hidden = false; }
+
+      // Đoạn trống (dòng trắng) tách thành nhiều đoạn; đoạn đầu làm câu mở đầu
+      const paras = (p.bio || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+      if (paras.length) byId('about-bio').replaceChildren(...paras.map((t, i) => el('p', i === 0 ? 'lead' : null, t)));
+
+      const skills = p.skills ?? [];
+      byId('about-skills').replaceChildren(...skills.map(s => el('li', null, s)));
+      byId('about-skills-wrap').hidden = !skills.length;
+
+      if (p.email) {
+        const m = byId<HTMLAnchorElement>('about-mail');
+        m.textContent = p.email; m.href = 'mailto:' + p.email; m.hidden = false;
+      }
+      byId('about-social').replaceChildren(...(p.socialLinks ?? []).map(s => {
+        const a = el('a', null, s.platform || shortUrl(s.url));
+        a.href = s.url; a.target = '_blank'; a.rel = 'noopener';
+        const item = el('li'); item.appendChild(a); return item;
+      }));
+    }
+    // Có dữ liệu (hoặc lỗi) rồi mới cho nội dung hiện dần
+    document.body.classList.add('ready');
+  });
+</script>

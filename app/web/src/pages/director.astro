@@ -20,9 +20,10 @@ import '../styles/director.css';
           <line class="center" x1="50" y1="0" x2="50" y2="100" vector-effect="non-scaling-stroke"/>
           <line class="center" x1="0" y1="50" x2="100" y2="50" vector-effect="non-scaling-stroke"/>
         </svg>
-        <span class="tag"></span>
         <span class="ratio"></span>
-        <span class="play-hint" aria-hidden="true">▶ XEM TEASER</span>
+        <span class="play-hint" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9 7.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L9.9 6.7a.6.6 0 0 0-.9.5z"/></svg>
+        </span>
         <div class="info" role="region">
           <h3></h3>
           <dl>
@@ -35,18 +36,10 @@ import '../styles/director.css';
             <p></p>
           </div>
         </div>
-        <button class="info-btn" type="button" aria-expanded="false">
-          <svg class="info-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/>
-          </svg>
-          <svg class="close-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6 6 18"/>
-          </svg>
-        </button>
       </div>
       <div class="caption">
         <h2></h2>
-        <span></span>
+        <button class="info-btn" type="button" aria-expanded="false">INFO</button>
       </div>
     </article>
   </template>
@@ -55,7 +48,7 @@ import '../styles/director.css';
 </Base>
 
 <script>
-  import { byId, el, monthYear, pad, q } from '../lib/dom';
+  import { byId, el, monthYear, q } from '../lib/dom';
   import * as SiteData from '../lib/site-data';
   import * as FilmViewer from '../lib/viewer';
   import type { Film } from '../lib/viewer';
@@ -87,9 +80,7 @@ import '../styles/director.css';
           node.style.setProperty('--w', spec.w + '%');
           if (spec.tall) node.classList.add('tall');
           if (spec.low) node.classList.add('low');
-          q('.tag', node).textContent = pad(i + 1);
           q('.ratio', node).textContent = spec.label;
-          q('.caption span', node).textContent = '—';
           r.appendChild(node);
           cells.push(node);
           i++;
@@ -113,7 +104,7 @@ import '../styles/director.css';
     q('.frame', cell).classList.remove('open');
     const btn = q('.info-btn', cell);
     btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('aria-label', 'Xem thông tin phim ' + q('.tag', cell).textContent);
+    btn.setAttribute('aria-label', 'Xem thông tin phim ' + ((cell as Cell)._film?.title ?? ''));
   }
 
   const closeAllInfo = () =>
@@ -122,7 +113,7 @@ import '../styles/director.css';
   function wireInfo(cell: Cell): void {
     const btn = q('.info-btn', cell);
     const panel = q('.info', cell);
-    panel.id = 'info-' + q('.tag', cell).textContent;
+    panel.id = 'info-' + cell._film.index;
     btn.setAttribute('aria-controls', panel.id);
     closeInfo(cell);
     btn.addEventListener('click', () => {
@@ -170,7 +161,7 @@ import '../styles/director.css';
     v.muted = true; v.playsInline = true; v.preload = 'none';
     if (video.thumbnailUrl) v.poster = video.thumbnailUrl;
     FilmViewer.teaser(v, video.previewStartSeconds, 15);
-    frame.insertBefore(v, q('.tag', frame));
+    q('.ph', frame).after(v);
     frame.classList.add('has-video');
 
     const h = q('h2', cell);
@@ -181,8 +172,6 @@ import '../styles/director.css';
     } else {
       h.textContent = video.title;
     }
-    const year = video.createdAt ? new Date(video.createdAt).getFullYear() : '';
-    q('.caption span', cell).textContent = [video.durationText, year].filter(Boolean).join(' · ') || '—';
 
     // Vai trò = Category. Nếu chưa nhập Thể loại / Thời gian thì tạm lấy Tags / tháng đăng.
     Object.assign(cell._film, {

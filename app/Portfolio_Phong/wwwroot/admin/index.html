@@ -348,6 +348,7 @@
       const data = await api(`${VAPI}?pageSize=100&includeDeleted=${$('v-trash').checked}`);
       videos = data.items || [];
       renderVideos();
+      schedulePreviewPoll();
     } catch (e) { flash(e.message, true); }
   }
   $('v-reload').addEventListener('click', loadVideos);
@@ -359,9 +360,33 @@
       el('td', null, v.thumbnailUrl ? el('img', { src: v.thumbnailUrl, alt: '' }) : '—'),
       el('td', null, el('strong', null, v.title), el('div', { class: 'muted' }, fmtDate(v.createdAt) + (v.durationText ? ' · ' + v.durationText : '') + ' · ' + v.sizeText)),
       el('td', null, v.category || '—', v.projectType ? el('div', { class: 'muted' }, v.projectType) : null),
-      el('td', null, v.isDeleted ? 'Trong thùng rác' : v.status, v.isFeatured ? el('div', null, '★ Nổi bật') : null),
+      el('td', null, v.isDeleted ? 'Trong thùng rác' : v.status, v.isFeatured ? el('div', null, '★ Nổi bật') : null,
+        v.status === 'Ready' && !v.isDeleted ? previewBadge(v) : null),
       el('td', null, String(v.viewCount)),
       el('td', null, ...videoActions(v)))));
+  }
+
+  // Bản preview nhẹ cho video nền (backend tự tạo bằng ffmpeg sau khi upload)
+  const PREVIEW_TEXT = {
+    None: 'Preview: chờ tạo', Pending: 'Preview: chờ tạo', Processing: 'Preview: đang tạo…',
+    Ready: 'Preview: ✓', Failed: 'Preview: lỗi',
+  };
+  function previewBadge(v) {
+    const text = PREVIEW_TEXT[v.previewStatus] || '';
+    const attrs = { class: 'muted' };
+    if (v.previewStatus === 'Failed' && v.previewError) attrs.title = v.previewError;
+    if (v.previewStatus === 'Failed') attrs.style = 'color:#c0392b';
+    return el('div', attrs, v.previewUrl
+      ? el('a', { href: v.previewUrl, target: '_blank', rel: 'noopener' }, text)
+      : text);
+  }
+
+  // Còn video đang chờ / đang tạo preview → tự tải lại danh sách sau ít giây
+  let previewPoll = null;
+  function schedulePreviewPoll() {
+    clearTimeout(previewPoll);
+    const busy = videos.some(v => v.status === 'Ready' && !v.isDeleted && ['Pending', 'Processing'].includes(v.previewStatus));
+    if (busy && !document.hidden) previewPoll = setTimeout(loadVideos, 15000);
   }
 
   function videoActions(v) {
@@ -375,6 +400,10 @@
         await loadVideos();
       }), ' ');
       if (v.status === 'Failed' || v.status === 'Pending') acts.push(b('Tải file lên lại', async () => reupload(v)), ' ');
+      if (v.status === 'Ready') acts.push(b('Tạo lại preview', async () => {
+        await api(`${VAPI}/${v.id}/preview`, { method: 'POST' });
+        flash('Đang tạo lại preview (chạy nền, khoảng vài phút).'); await loadVideos();
+      }), ' ');
       acts.push(b('Xoá', async () => {
         if (!confirm(`Đưa "${v.title}" vào thùng rác?`)) return;
         await api(`${VAPI}/${v.id}`, { method: 'DELETE' });

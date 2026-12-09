@@ -10,6 +10,9 @@ namespace Portfolio_Phong.Services.Interfaces
         /// <summary>Xoá file, bỏ qua nếu key rỗng hoặc file không tồn tại.</summary>
         Task DeleteAsync(string? key, CancellationToken ct = default);
 
+        /// <summary>Tải file về ổ đĩa (dùng khi xử lý ở server, vd tạo preview bằng ffmpeg).</summary>
+        Task DownloadToFileAsync(string key, string filePath, CancellationToken ct = default);
+
         /// <summary>Thông tin file, null nếu không tồn tại.</summary>
         Task<StoredObjectInfo?> GetInfoAsync(string key, CancellationToken ct = default);
 

@@ -93,6 +93,11 @@ namespace Portfolio_Phong.Controllers.Admin
         public async Task<ActionResult<CreateVideoResponse>> Reupload(int id, CancellationToken ct)
             => Ok(await _videos.ResetForReuploadAsync(id, ct));
 
+        /// <summary>Tạo lại bản preview nhẹ cho video nền (chạy nền; xem PreviewStatus để biết khi nào xong).</summary>
+        [HttpPost("{id:int}/preview")]
+        public async Task<ActionResult<AdminVideoDto>> RegeneratePreview(int id, CancellationToken ct)
+            => Ok(await _videos.RegeneratePreviewAsync(id, ct));
+
         // ----- Cập nhật -----
 
         [HttpPut("{id:int}")]

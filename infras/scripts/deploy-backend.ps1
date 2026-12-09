@@ -12,7 +12,10 @@
   gộp giao diện CŨ (file zip backup của wwwroot) vào image để phongdirects.com không bị mất trang.
   Khi phongdirects.com đã trỏ sang SWA thì chạy với -SkipLegacyFrontend.
 
-  Không đụng tới database: model không có migration mới (bảng SiteStates đã có trên production).
+  Không đụng tới database. Bản có tạo preview video (PreviewGenerator) cần 3 cột mới trong bảng Videos:
+  chạy infras/migrate-AddVideoPreview.sql (hoặc bản -nogo trong Query editor của Azure Portal) lên
+  Azure SQL TRƯỚC khi deploy image này. Chạy lại script nhiều lần cũng an toàn (idempotent).
+  Sau khi deploy, backend tự tạo preview cho mọi video cũ (chạy nền, từng video một).
 
 .EXAMPLE
   ./infras/scripts/deploy-backend.ps1

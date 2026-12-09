@@ -50,6 +50,8 @@ export interface Video {
   sizeBytes: number;
   sizeText?: string;
   thumbnailUrl?: string | null;
+  /** Bản nhẹ của đoạn chiếu thử (đã cắt sẵn từ previewStartSeconds → phát từ giây 0, không tiếng). */
+  previewUrl?: string | null;
   youTubeUrl?: string | null;
   videoUrl?: string | null;
   createdAt?: string;

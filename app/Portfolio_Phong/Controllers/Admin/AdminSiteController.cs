@@ -14,11 +14,14 @@ namespace Portfolio_Phong.Controllers.Admin
 
         public AdminSiteController(SiteSnapshotPublisher snapshot) => _snapshot = snapshot;
 
-        /// <summary>Dựng lại snapshot.json ngay (bình thường tự chạy sau mỗi lần lưu).</summary>
+        /// <summary>
+        /// Dựng lại snapshot.json ngay (bình thường tự chạy sau mỗi lần lưu). Bản cũ được sao lưu vào site/backups/.
+        /// Số video tụt quá một nửa → 409, trừ khi force=true (vd đã cố ý xoá nhiều video).
+        /// </summary>
         [HttpPost("snapshot")]
-        public async Task<IActionResult> RebuildSnapshot(CancellationToken ct)
+        public async Task<IActionResult> RebuildSnapshot([FromQuery] bool force, CancellationToken ct)
         {
-            var s = await _snapshot.PublishNowAsync(ct);
+            var s = await _snapshot.PublishNowAsync(force, ct);
             return Ok(new { s.GeneratedAt, Videos = s.Videos.Count, Upcoming = s.Upcoming.Count });
         }
     }

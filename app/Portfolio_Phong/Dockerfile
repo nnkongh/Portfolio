@@ -38,6 +38,11 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_RUNNING_IN_CONTAINER=true
 EXPOSE 8080
 
+# ffmpeg: tạo bản preview nhẹ cho video nền (Services/PreviewGenerator.cs). Thiếu thì app vẫn chạy, chỉ tắt preview.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /app/publish .
 
 # Chạy bằng user không phải root (APP_UID có sẵn trong image .NET 8+)

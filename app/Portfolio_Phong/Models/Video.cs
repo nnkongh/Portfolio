@@ -22,6 +22,19 @@ namespace Portfolio_Phong.Models
         [MaxLength(500)]
         public string? ThumbnailBlobName { get; set; }
 
+        /// <summary>
+        /// Bản preview nhẹ (H.264 ≤1080p, không tiếng, faststart) của đoạn chiếu thử — dùng làm video nền
+        /// ở trang Editor / 1st AD / Director. Backend tự tạo bằng ffmpeg (xem PreviewGenerator).
+        /// </summary>
+        [MaxLength(500)]
+        public string? PreviewBlobName { get; set; }
+
+        public PreviewStatus PreviewStatus { get; set; } = PreviewStatus.None;
+
+        /// <summary>Lý do tạo preview thất bại (hiện cho admin).</summary>
+        [MaxLength(1000)]
+        public string? PreviewError { get; set; }
+
         [MaxLength(255)]
         public string? OriginalFileName { get; set; }
 
@@ -509,11 +522,59 @@ namespace Portfolio_Phong.Models
                 ? null
                 : storage.GetReadUrl(video.ThumbnailBlobName, validFor ?? TimeSpan.FromHours(1));
 
-        /// <summary>Xoá vĩnh viễn file video + thumbnail + ảnh phim trên R2 (dùng khi hard delete).</summary>
+        /// <summary>
+        /// URL bản preview, null nếu chưa có. Trong lúc đang tạo lại (vd vừa đổi giây bắt đầu) vẫn trả bản cũ
+        /// cho tới khi bản mới xong — PreviewBlobName chỉ được ghi khi file đã upload thành công.
+        /// </summary>
+        public static Uri? GetPreviewUri(IStorageService storage, Video video, TimeSpan? validFor = null)
+            => !string.IsNullOrEmpty(video.PreviewBlobName)
+                ? storage.GetReadUrl(video.PreviewBlobName, validFor ?? TimeSpan.FromHours(1))
+                : null;
+
+        // =====================================================================
+        //  PREVIEW (bản nhẹ cho video nền)
+        // =====================================================================
+
+        /// <summary>
+        /// Key cố định của bản preview, suy ra từ file gốc + giây bắt đầu đoạn chiếu thử:
+        /// videos/2026/11/abc.mp4 (bắt đầu 12.5s) → previews/2026/11/abc-s12.5.mp4.
+        /// Cố định nên chạy lại / nhiều máy cùng làm cũng không sinh file rác, và đổi giây bắt đầu là ra key mới.
+        /// </summary>
+        public static string PreviewKeyFor(Video video)
+        {
+            var start = (video.PreviewStartSeconds ?? 0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            return $"previews/{StripPrefixAndExtension(video.BlobName)}-s{start}.mp4";
+        }
+
+        /// <summary>Key cố định của thumbnail tự tạo (chỉ dùng khi admin chưa upload ảnh bìa).</summary>
+        public static string AutoThumbnailKeyFor(Video video)
+            => $"thumbnails/auto/{StripPrefixAndExtension(video.BlobName)}.jpg";
+
+        /// <summary>Cần (tạo lại) preview: file mới, đổi giây bắt đầu, hoặc admin bấm tạo lại.</summary>
+        public static void RequestPreview(Video video)
+        {
+            video.PreviewStatus = PreviewStatus.Pending;
+            video.PreviewError = null;
+        }
+
+        /// <summary>Preview hiện có có khớp file gốc + giây bắt đầu hiện tại không.</summary>
+        public static bool HasCurrentPreview(Video video)
+            => video.PreviewStatus == PreviewStatus.Ready && video.PreviewBlobName == PreviewKeyFor(video);
+
+        private static string StripPrefixAndExtension(string blobName)
+        {
+            var slash = blobName.IndexOf('/');
+            var rest = slash >= 0 ? blobName[(slash + 1)..] : blobName;
+            var dot = rest.LastIndexOf('.');
+            return dot > rest.LastIndexOf('/') ? rest[..dot] : rest;
+        }
+
+        /// <summary>Xoá vĩnh viễn file video + thumbnail + preview + ảnh phim trên R2 (dùng khi hard delete).</summary>
         public static async Task DeleteFilesAsync(IStorageService storage, Video video, CancellationToken ct = default)
         {
             await storage.DeleteAsync(video.BlobName, ct);
             await storage.DeleteAsync(video.ThumbnailBlobName, ct);
+            await storage.DeleteAsync(video.PreviewBlobName, ct);
             foreach (var image in video.Images)
                 await storage.DeleteAsync(image.BlobName, ct);
         }
@@ -580,5 +641,15 @@ namespace Portfolio_Phong.Models
         Processing = 1,  // đã upload, đang tạo thumbnail/đọc metadata
         Ready = 2,       // sẵn sàng hiển thị
         Failed = 3       // lỗi upload/xử lý
+    }
+
+    /// <summary>Trạng thái bản preview nhẹ cho video nền.</summary>
+    public enum PreviewStatus
+    {
+        None = 0,        // chưa có (video cũ trước khi có tính năng này → backend tự tạo khi khởi động)
+        Pending = 1,     // đang chờ trong hàng đợi
+        Processing = 2,  // ffmpeg đang chạy
+        Ready = 3,       // đã có, giao diện dùng PreviewBlobName
+        Failed = 4       // lỗi — giao diện dùng file gốc, admin có thể bấm tạo lại
     }
 }

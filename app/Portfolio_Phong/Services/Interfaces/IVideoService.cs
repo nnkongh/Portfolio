@@ -47,6 +47,9 @@ namespace Portfolio_Phong.Services.Interfaces
         /// <summary>Video Failed → Pending, cấp BlobName + URL upload mới.</summary>
         Task<CreateVideoResponse> ResetForReuploadAsync(int id, CancellationToken ct = default);
 
+        /// <summary>Tạo lại bản preview nhẹ cho video nền (chạy nền bằng ffmpeg).</summary>
+        Task<AdminVideoDto> RegeneratePreviewAsync(int id, CancellationToken ct = default);
+
         // ----- Admin: cập nhật / xoá -----
         Task<AdminVideoDto> UpdateAsync(int id, UpdateVideoRequest request, CancellationToken ct = default);
         Task<AdminVideoDto> SetFeaturedAsync(int id, bool isFeatured, CancellationToken ct = default);

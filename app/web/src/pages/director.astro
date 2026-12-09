@@ -144,9 +144,10 @@ import '../styles/director.css';
       const v = cell.querySelector('video');
       if (!v) return;
       if (e.isIntersecting && !viewerOpen) {
-        if (!v.src) {
-          const d = await FilmViewer.getDetail(cell._film.id);
-          if (d?.videoUrl) v.src = d.videoUrl;
+        if (!v.getAttribute('src')) {
+          // Ưu tiên bản preview nhẹ (đã cắt sẵn đoạn chiếu thử); chưa có thì dùng file gốc
+          const url = v.dataset.preview || (await FilmViewer.getDetail(cell._film.id))?.videoUrl;
+          if (url && !v.getAttribute('src')) v.src = url;
         }
         v.play().catch(() => {});
       } else {
@@ -160,7 +161,9 @@ import '../styles/director.css';
     const v = el('video');
     v.muted = true; v.playsInline = true; v.preload = 'none';
     if (video.thumbnailUrl) v.poster = video.thumbnailUrl;
-    FilmViewer.teaser(v, video.previewStartSeconds, 15);
+    if (video.previewUrl) v.dataset.preview = video.previewUrl;
+    // Bản preview đã bắt đầu đúng đoạn chiếu thử → chạy từ giây 0
+    FilmViewer.teaser(v, video.previewUrl ? 0 : video.previewStartSeconds, 15);
     q('.ph', frame).after(v);
     frame.classList.add('has-video');
 

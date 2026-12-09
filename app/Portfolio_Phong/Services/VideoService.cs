@@ -14,11 +14,13 @@ namespace Portfolio_Phong.Services
 
         private readonly AppDbContext _db;
         private readonly IStorageService _storage;
+        private readonly PreviewGenerator _previews;
 
-        public VideoService(AppDbContext db, IStorageService storage)
+        public VideoService(AppDbContext db, IStorageService storage, PreviewGenerator previews)
         {
             _db = db;
             _storage = storage;
+            _previews = previews;
         }
 
         // =====================================================================
@@ -116,8 +118,13 @@ namespace Portfolio_Phong.Services
             var video = await FindAsync(id, ct);
 
             var ok = await Video.ConfirmDirectUploadAsync(_storage, video, ct);
-            if (ok) Video.MarkReady(video, ToDuration(request.DurationSeconds));
+            if (ok)
+            {
+                Video.MarkReady(video, ToDuration(request.DurationSeconds));
+                Video.RequestPreview(video);
+            }
             await _db.SaveChangesAsync(ct);   // lưu cả trường hợp bị chuyển sang Failed
+            if (ok) _previews.Enqueue(video.Id);
 
             if (!ok)
             {
@@ -158,7 +165,9 @@ namespace Portfolio_Phong.Services
             }
 
             Video.MarkReady(video, ToDuration(durationSeconds));
+            Video.RequestPreview(video);
             await _db.SaveChangesAsync(ct);
+            _previews.Enqueue(video.Id);
 
             return await MapAsync<AdminVideoDto>(video, includeVideoUrl: true, ct);
         }
@@ -176,12 +185,17 @@ namespace Portfolio_Phong.Services
         {
             var video = await FindAsync(id, ct);
             var oldBlobName = video.BlobName;
+            var oldPreview = video.PreviewBlobName;
 
             Video.ResetForReupload(video);
+            video.PreviewBlobName = null;              // preview thuộc file cũ → tạo lại khi upload xong
+            video.PreviewStatus = PreviewStatus.None;
+            video.PreviewError = null;
             await _db.SaveChangesAsync(ct);
 
             // Dọn file lỗi cũ (nếu có)
             await _storage.DeleteAsync(oldBlobName, ct);
+            await _storage.DeleteAsync(oldPreview, ct);
 
             return await BuildCreateResponseAsync(video, ct);
         }
@@ -200,7 +214,34 @@ namespace Portfolio_Phong.Services
             if (request.IsFeatured != video.IsFeatured)
                 Video.SetFeatured(video, request.IsFeatured);
 
+            // Đổi giây bắt đầu đoạn chiếu thử → preview cũ không còn đúng đoạn, tạo lại
+            var needPreview = video.Status == VideoStatus.Ready && !Video.HasCurrentPreview(video)
+                              && video.PreviewStatus is PreviewStatus.Ready or PreviewStatus.Failed;
+            if (needPreview) Video.RequestPreview(video);
+
             await _db.SaveChangesAsync(ct);
+            if (needPreview) _previews.Enqueue(video.Id);
+            return await MapAsync<AdminVideoDto>(video, includeVideoUrl: true, ct);
+        }
+
+        public async Task<AdminVideoDto> RegeneratePreviewAsync(int id, CancellationToken ct = default)
+        {
+            var video = await FindAsync(id, ct);
+            if (video.Status != VideoStatus.Ready)
+                throw new InvalidOperationException("Chỉ video đã sẵn sàng (Ready) mới tạo được preview.");
+            if (!_previews.IsAvailable)
+                throw new InvalidOperationException("Máy chủ chưa có ffmpeg nên chưa tạo được preview.");
+
+            // Xoá key hiện tại để lần này chắc chắn chạy lại ffmpeg (vd đã sửa cấu hình chất lượng)
+            var current = Video.PreviewKeyFor(video);
+            await _storage.DeleteAsync(current, ct);
+            if (video.PreviewBlobName == current)
+            {
+                video.PreviewBlobName = null;
+            }
+            Video.RequestPreview(video);
+            await _db.SaveChangesAsync(ct);
+            _previews.Enqueue(video.Id);
             return await MapAsync<AdminVideoDto>(video, includeVideoUrl: true, ct);
         }
 
@@ -320,6 +361,7 @@ namespace Portfolio_Phong.Services
                 SizeBytes = v.SizeBytes,
                 SizeText = Video.FormatSize(v.SizeBytes),
                 ThumbnailUrl = Video.GetThumbnailUri(_storage, v),
+                PreviewUrl = Video.GetPreviewUri(_storage, v),
                 VideoUrl = includeVideoUrl && v.Status == VideoStatus.Ready
                     ? Video.GetVideoUri(_storage, v)
                     : null,
@@ -343,6 +385,8 @@ namespace Portfolio_Phong.Services
                 admin.Status = v.Status;
                 admin.BlobName = v.BlobName;
                 admin.ThumbnailBlobName = v.ThumbnailBlobName;
+                admin.PreviewStatus = v.PreviewStatus;
+                admin.PreviewError = v.PreviewError;
                 admin.OriginalFileName = v.OriginalFileName;
                 admin.ContentType = v.ContentType;
                 admin.IsDeleted = v.IsDeleted;

@@ -49,6 +49,13 @@ namespace Portfolio_Phong.Services
             return Task.CompletedTask;
         }
 
+        public async Task DownloadToFileAsync(string key, string filePath, CancellationToken ct = default)
+        {
+            await using var source = File.OpenRead(ResolvePath(key));
+            await using var target = File.Create(filePath);
+            await source.CopyToAsync(target, ct);
+        }
+
         public Task<StoredObjectInfo?> GetInfoAsync(string key, CancellationToken ct = default)
         {
             var file = new FileInfo(ResolvePath(key));

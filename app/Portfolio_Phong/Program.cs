@@ -64,6 +64,11 @@ builder.Services.AddScoped<IVideoService, VideoService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IUpcomingService, UpcomingService>();
 
+// Bản preview nhẹ cho video nền (ffmpeg, chạy nền). Không có ffmpeg → tự tắt, giao diện dùng file gốc.
+builder.Services.Configure<PreviewOptions>(builder.Configuration.GetSection(PreviewOptions.SectionName));
+builder.Services.AddSingleton<PreviewGenerator>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PreviewGenerator>());
+
 // Static JSON API: snapshot.json trên R2 cho giao diện đọc thẳng, không cần gọi API
 builder.Services.AddSingleton<SiteSnapshotPublisher>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<SiteSnapshotPublisher>());

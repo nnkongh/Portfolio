@@ -64,6 +64,12 @@ namespace Portfolio_Phong.Services
             await _s3.DeleteObjectAsync(_bucket, key, ct);   // S3/R2: xoá key không tồn tại vẫn thành công
         }
 
+        public async Task DownloadToFileAsync(string key, string filePath, CancellationToken ct = default)
+        {
+            using var response = await _s3.GetObjectAsync(_bucket, key, ct);
+            await response.WriteResponseStreamToFileAsync(filePath, false, ct);
+        }
+
         public async Task<StoredObjectInfo?> GetInfoAsync(string key, CancellationToken ct = default)
         {
             try

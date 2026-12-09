@@ -28,11 +28,25 @@ namespace Portfolio_Phong.Services
     /// <summary>
     /// Dựng lại snapshot.json mỗi khi nội dung thay đổi (gom các lần lưu liên tiếp trong vài giây thành 1 lần).
     /// Khi khởi động: nếu chưa có snapshot trên R2 thì dựng luôn.
+    ///
+    /// Hai lớp bảo vệ (sau sự cố 29/11/2026: DB local 1 video đè mất snapshot 27 video của production):
+    ///  - Sao lưu: trước khi ghi đè, bản đang có được chép sang site/backups/snapshot-{UTC}.json.
+    ///    Khôi phục = chép một bản backup đè lại site/snapshot.json.
+    ///  - Chặn tụt bất thường: bản cũ có từ <see cref="ShrinkGuardMinVideos"/> video trở lên mà bản mới còn
+    ///    dưới <see cref="ShrinkGuardMinRatio"/> số đó → KHÔNG ghi. Xoá thật nhiều video một lúc thì gọi
+    ///    POST /api/admin/site/snapshot?force=true.
     /// </summary>
     public sealed class SiteSnapshotPublisher : BackgroundService
     {
         public const string SnapshotKey = "site/snapshot.json";
+        public const string BackupPrefix = "site/backups/";
         private const int SchemaVersion = 1;
+
+        /// <summary>Bản cũ ít hơn số này thì không chặn (site mới, đang nhập liệu).</summary>
+        public const int ShrinkGuardMinVideos = 5;
+
+        /// <summary>Bản mới phải còn ít nhất tỉ lệ này so với bản cũ (27 → 13 bị chặn, 27 → 14 cho qua).</summary>
+        public const double ShrinkGuardMinRatio = 0.5;
 
         /// <summary>Chờ thêm sau lần lưu cuối để gom nhiều thao tác admin liên tiếp.</summary>
         private static readonly TimeSpan Debounce = TimeSpan.FromSeconds(3);
@@ -52,7 +66,7 @@ namespace Portfolio_Phong.Services
         private readonly bool _enabled;
 
         public SiteSnapshotPublisher(IServiceScopeFactory scopes, IStorageService storage,
-            IOptions<R2Options> r2, IHostEnvironment env, ILogger<SiteSnapshotPublisher> logger)
+            IOptions<R2Options> r2, IHostEnvironment env, IConfiguration config, ILogger<SiteSnapshotPublisher> logger)
         {
             _scopes = scopes;
             _storage = storage;
@@ -62,6 +76,16 @@ namespace Portfolio_Phong.Services
             _enabled = storage is LocalStorageService || !string.IsNullOrWhiteSpace(r2.Value.PublicBaseUrl);
             if (!_enabled)
                 logger.LogWarning("Chưa cấu hình CloudflareR2:PublicBaseUrl → tắt snapshot.json (giao diện sẽ gọi API như cũ).");
+
+            // Chạy local (Development) nhưng trỏ vào R2 THẬT: DB local khác DB production → nếu ghi snapshot.json
+            // sẽ đè mất nội dung của website thật. Chỉ bật khi cố ý đặt Snapshot:PublishFromDevelopment = true.
+            if (_enabled && env.IsDevelopment() && storage is not LocalStorageService
+                && !config.GetValue<bool>("Snapshot:PublishFromDevelopment"))
+            {
+                _enabled = false;
+                logger.LogWarning("Development + R2 thật → KHÔNG ghi {Key} (tránh đè dữ liệu production bằng DB local). " +
+                                  "Đặt Snapshot:PublishFromDevelopment = true nếu thật sự muốn.", SnapshotKey);
+            }
         }
 
         /// <summary>Yêu cầu dựng lại snapshot (không chặn, gọi nhiều lần chỉ dựng 1 lần).</summary>
@@ -71,7 +95,8 @@ namespace Portfolio_Phong.Services
         }
 
         /// <summary>Dựng + upload ngay (dùng cho API admin).</summary>
-        public async Task<SiteSnapshot> PublishNowAsync(CancellationToken ct = default)
+        /// <param name="force">Bỏ qua chặn tụt bất thường (vẫn sao lưu bản cũ).</param>
+        public async Task<SiteSnapshot> PublishNowAsync(bool force = false, CancellationToken ct = default)
         {
             if (!_enabled)
                 throw new InvalidOperationException("Chưa cấu hình CloudflareR2:PublicBaseUrl nên không thể tạo snapshot.json.");
@@ -95,6 +120,21 @@ namespace Portfolio_Phong.Services
                 await videos.GetAllPublicDetailedAsync(ct),
                 await upcoming.GetPublishedAsync(ct));
 
+            var current = await ReadCurrentAsync(ct);
+            if (current is not null)
+            {
+                if (!force && IsSuspiciousShrink(current.Value.Videos, snapshot.Videos.Count))
+                    throw new InvalidOperationException(
+                        $"Không cập nhật {SnapshotKey}: số video tụt từ {current.Value.Videos} xuống {snapshot.Videos.Count}. " +
+                        "Nếu đúng là đã xoá nhiều video, gọi lại với ?force=true.");
+
+                // Sao lưu bản đang có trước khi ghi đè (tên theo thời điểm UTC, không bao giờ trùng/ghi đè nhau)
+                using var backup = new MemoryStream(current.Value.Bytes);
+                var backupKey = $"{BackupPrefix}snapshot-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.json";
+                await _storage.UploadAsync(backupKey, backup, "application/json; charset=utf-8",
+                    cacheControl: "no-store", ct: ct);
+            }
+
             using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(snapshot, JsonOptions));
             // Cache ngắn: nội dung mới hiện ra cho khách trong ~1 phút sau khi admin lưu
             await _storage.UploadAsync(SnapshotKey, stream, "application/json; charset=utf-8",
@@ -103,6 +143,41 @@ namespace Portfolio_Phong.Services
             _logger.LogInformation("Đã cập nhật {Key}: {Videos} video, {Upcoming} dự án.",
                 SnapshotKey, snapshot.Videos.Count, snapshot.Upcoming.Count);
             return snapshot;
+        }
+
+        /// <summary>True nếu bản mới ít video bất thường so với bản đang có (có thể do trỏ nhầm DB).</summary>
+        public static bool IsSuspiciousShrink(int currentVideos, int newVideos)
+            => currentVideos >= ShrinkGuardMinVideos && newVideos < currentVideos * ShrinkGuardMinRatio;
+
+        /// <summary>Đọc snapshot đang có trên storage: nội dung gốc (để sao lưu) + số video. Null nếu chưa có.</summary>
+        private async Task<(byte[] Bytes, int Videos)?> ReadCurrentAsync(CancellationToken ct)
+        {
+            if (await _storage.GetInfoAsync(SnapshotKey, ct) is null) return null;
+
+            var tmp = Path.GetTempFileName();
+            try
+            {
+                await _storage.DownloadToFileAsync(SnapshotKey, tmp, ct);
+                var bytes = await File.ReadAllBytesAsync(tmp, ct);
+
+                var videos = 0;
+                try
+                {
+                    using var doc = JsonDocument.Parse(bytes);
+                    if (doc.RootElement.TryGetProperty("videos", out var v) && v.ValueKind == JsonValueKind.Array)
+                        videos = v.GetArrayLength();
+                }
+                catch (JsonException)
+                {
+                    // File hỏng → vẫn sao lưu nguyên trạng, không dùng để chặn
+                    _logger.LogWarning("{Key} hiện tại không phải JSON hợp lệ, bỏ qua kiểm tra số video.", SnapshotKey);
+                }
+                return (bytes, videos);
+            }
+            finally
+            {
+                File.Delete(tmp);
+            }
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -124,7 +199,7 @@ namespace Portfolio_Phong.Services
                 {
                     await Task.Delay(Debounce, stoppingToken);
                     _requests.Reader.TryRead(out var _);   // các yêu cầu tới trong lúc chờ đã được gộp vào lần này
-                    await PublishNowAsync(stoppingToken);
+                    await PublishNowAsync(ct: stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {

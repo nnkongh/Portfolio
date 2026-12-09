@@ -251,8 +251,19 @@ namespace Portfolio_Phong.Data.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<string>("PreviewBlobName")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("PreviewError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<double?>("PreviewStartSeconds")
                         .HasColumnType("float");
+
+                    b.Property<int>("PreviewStatus")
+                        .HasColumnType("int");
 
                     b.Property<string>("ProductionPeriod")
                         .HasMaxLength(100)

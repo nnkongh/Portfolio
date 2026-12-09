@@ -51,6 +51,12 @@ namespace Portfolio_Phong.Dtos
         public long SizeBytes { get; set; }
         public string SizeText { get; set; } = string.Empty;
         public Uri? ThumbnailUrl { get; set; }
+
+        /// <summary>
+        /// Bản preview nhẹ của đoạn chiếu thử (H.264 ≤1080p, không tiếng, dài ~15s, đã cắt sẵn từ PreviewStartSeconds
+        /// → phát từ giây 0). Dùng cho video nền; null thì dùng VideoUrl như cũ.
+        /// </summary>
+        public Uri? PreviewUrl { get; set; }
         public string? YouTubeUrl { get; set; }
 
         /// <summary>Chỉ có ở API chi tiết (public URL hoặc presigned 1 giờ).</summary>
@@ -65,6 +71,8 @@ namespace Portfolio_Phong.Dtos
         public VideoStatus Status { get; set; }
         public string BlobName { get; set; } = string.Empty;
         public string? ThumbnailBlobName { get; set; }
+        public PreviewStatus PreviewStatus { get; set; }
+        public string? PreviewError { get; set; }
         public string? OriginalFileName { get; set; }
         public string? ContentType { get; set; }
         public bool IsDeleted { get; set; }

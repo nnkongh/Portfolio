@@ -18,8 +18,12 @@ namespace Portfolio_Phong.Data
         //  "Last update": mỗi lần lưu có thay đổi nội dung → ghi lại thời điểm
         // ---------------------------------------------------------------------
 
-        // Thay đổi chỉ gồm các cột này thì KHÔNG tính là cập nhật nội dung (vd: tăng lượt xem)
-        private static readonly HashSet<string> IgnoredProperties = new() { nameof(Video.ViewCount) };
+        // Thay đổi chỉ gồm các cột này thì KHÔNG tính là cập nhật nội dung (vd: tăng lượt xem, trạng thái
+        // tạo preview). PreviewBlobName đổi thì vẫn tính → snapshot.json được dựng lại với previewUrl mới.
+        private static readonly HashSet<string> IgnoredProperties = new()
+        {
+            nameof(Video.ViewCount), nameof(Video.PreviewStatus), nameof(Video.PreviewError),
+        };
 
         private bool HasContentChanges() => ChangeTracker.Entries().Any(e =>
             e.Entity is not SiteState &&

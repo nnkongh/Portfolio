@@ -3,7 +3,7 @@
 #  Portfolio_Phong — multi-stage build (.NET 8)
 #  Build context: thư mục chứa file này (app/Portfolio_Phong)
 #    docker build -t portfolio:local .
-#    az acr build -r <acr-name> -t portfolio:1.0.0 .
+#     docker build -t ghcr.io/nnkongh/portfolio-web:1.0.0 .
 # =============================================================================
 
 ARG DOTNET_VERSION=8.0

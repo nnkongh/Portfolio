@@ -3,7 +3,7 @@ using 'main.bicep'
 param appName = 'portfolio'
 param environmentName = 'prod'
 
-// Bắt buộc, ví dụ: '<acr>.azurecr.io/portfolio:1.0.0' (đặt trong infras/.env)
+// Bắt buộc, ví dụ: 'ghcr.io/nnkongh/portfolio-web:1.0.0' (đặt trong infras/.env)
 param containerImage = readEnvironmentVariable('CONTAINER_IMAGE', '')
 
 param minReplicas = 0
@@ -31,17 +31,17 @@ param corsAllowedOrigins = []
 param staticWebAppLocation = 'eastasia'
 param staticWebAppSku = 'Free'
 
-// Chỉ thêm SAU KHI đã trỏ DNS về SWA (xem infras/README-swa.md), vd:
-//   { name: 'phongdirects.com', validation: 'dns-txt-token' }
-//   { name: 'www.phongdirects.com', validation: 'cname-delegation' }
-param swaCustomDomains = []
+// Apex xác minh bằng TXT (xem infras/README-swa.md). www: Cloudflare tự chuyển hướng về apex nên không gắn.
+param swaCustomDomains = [
+  { name: 'phongdirects.com', validation: 'dns-txt-token' }
+]
 
 // Domain gắn vào Container App (backend) + managed certificate
 // (xem: az containerapp hostname list -g rg-portfolio-prod -n ca-portfolio-prod -o table).
-// Khi chuyển phongdirects.com sang SWA: thay dòng này bằng api.phongdirects.com (xem infras/README-swa.md).
+// phongdirects.com đã chuyển sang Static Web App → backend chỉ còn api.phongdirects.com.
 param customDomains = [
   {
-    name: 'phongdirects.com'
-    certificateName: 'mc-cae-portfolio--phongdirects-com-9651'
+    name: 'api.phongdirects.com'
+    certificateName: 'mc-cae-portfolio--api-phongdirects-1063'
   }
 ]

@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
-  Build + push image backend mới lên ACR, cập nhật Container App, rồi kiểm tra snapshot.json trên R2.
+  Build + push image backend mới lên GitHub Container Registry (ghcr.io), cập nhật Container App, rồi kiểm tra snapshot.json trên R2.
 
 .DESCRIPTION
-  Chạy từ máy có Docker + Azure CLI (đã `az login`). Đọc infras/.env:
-    CONTAINER_IMAGE  image đang chạy, vd acrxxx.azurecr.io/portfolio:1.0.0 (lấy registry + repo từ đây;
+  Chạy từ máy có Docker + Azure CLI (đã `az login` và `docker login ghcr.io`). Đọc infras/.env:
+    CONTAINER_IMAGE  image đang chạy, vd ghcr.io/nnkongh/portfolio-web:1.0.0 (lấy registry + repo từ đây;
                      chạy xong script tự ghi tag mới vào đây để lần deploy Bicep sau không quay về image cũ)
     ADMIN_API_KEY    dùng để gọi POST /api/admin/site/snapshot nếu snapshot chưa tự xuất hiện
 
@@ -25,7 +25,7 @@
 param(
   [string]$ResourceGroup = 'rg-portfolio-prod',
   [string]$ContainerApp = 'ca-portfolio-prod',
-  [string]$SiteUrl = 'https://phongdirects.com',
+  [string]$SiteUrl = 'https://api.phongdirects.com',
   [string]$Tag = (Get-Date -Format 'yyyyMMdd-HHmm'),
   [string]$LegacyFrontendZip,   # mặc định: <thư mục cha của repo>\Porfolio-wwwroot-backup-2026-11-28.zip
   [switch]$SkipLegacyFrontend,
@@ -69,11 +69,10 @@ $dotenv = Read-DotEnv $envFile
 
 $currentImage = $dotenv['CONTAINER_IMAGE']
 if ([string]::IsNullOrWhiteSpace($currentImage) -or $currentImage -notmatch '^([^/]+)/([^:]+)(:.+)?$') {
-  throw 'CONTAINER_IMAGE trong infras/.env phải có dạng <acr>.azurecr.io/<repo>:<tag>'
+  throw 'CONTAINER_IMAGE trong infras/.env phải có dạng ghcr.io/<user>/<repo>:<tag>'
 }
 $registry = $Matches[1]
 $repository = $Matches[2]
-$acrName = $registry.Split('.')[0]
 $newImage = "${registry}/${repository}:${Tag}"
 
 $account = az account show --query '{sub:name, user:user.name}' -o tsv 2>$null
@@ -120,8 +119,9 @@ Write-Step "Build image $newImage"
 Invoke-Native 'docker' @('build', '--platform', 'linux/amd64', '-t', $newImage, $buildDir)
 
 Write-Step "Push lên $registry"
-Invoke-Native 'az' @('acr', 'login', '-n', $acrName)
+# Cần `docker login ghcr.io` trước (PAT có quyền write:packages); thiếu thì push báo unauthorized
 Invoke-Native 'docker' @('push', $newImage)
+Write-Host 'Package trên GHCR phải ở chế độ Public thì Container App mới kéo được image (GitHub → Packages → portfolio-web → Package settings).' -ForegroundColor Yellow
 
 # ---------------------------------------------------------------------------
 if (-not $Yes) {

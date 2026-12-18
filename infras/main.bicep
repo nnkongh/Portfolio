@@ -2,7 +2,7 @@
 //  Portfolio_Phong — hạ tầng Azure (scope: resource group)
 //
 //  Log Analytics ─► Container Apps Environment ─► Container App (min replica = 0)
-//  Container Registry ◄─ AcrPull ─ User-assigned identity
+//  Image: ghcr.io/nnkongh/portfolio-web (public, Container App kéo không cần đăng nhập)
 //  Azure SQL (free offer, serverless, auto-pause)
 //  Static Web App (giao diện public, app/web) ─► gọi API / đọc snapshot.json trên R2
 // =============================================================================
@@ -28,7 +28,7 @@ param tags object = {
 }
 
 // ---------------------------- Container App ----------------------------------
-@description('Image đầy đủ, ví dụ myacr.azurecr.io/portfolio:1.0.0. Bắt buộc — để trống sẽ báo lỗi (tránh vô tình quay về image Hello World).')
+@description('Image đầy đủ, ví dụ ghcr.io/nnkongh/portfolio-web:1.0.0. Bắt buộc — để trống sẽ báo lỗi (tránh vô tình quay về image Hello World).')
 @minLength(1)
 param containerImage string
 
@@ -99,8 +99,6 @@ var baseName = '${appName}-${environmentName}'
 var logAnalyticsName = 'log-${baseName}'
 var containerAppEnvName = 'cae-${baseName}'
 var containerAppName = 'ca-${baseName}'
-var containerRegistryName = toLower(replace('acr${appName}${environmentName}${suffix}', '-', ''))
-var identityName = 'id-${baseName}'
 var sqlServerName = toLower('sql-${baseName}-${suffix}')
 var sqlDatabaseName = 'sqldb-${baseName}'
 var staticWebAppName = 'swa-${baseName}'
@@ -122,25 +120,6 @@ module containerAppEnv 'core/host/container-app-env.bicep' = {
     location: location
     tags: tags
     logAnalyticsName: logAnalytics.outputs.name
-  }
-}
-
-module containerRegistry 'core/host/container-registry.bicep' = {
-  name: 'container-registry'
-  params: {
-    containerRegistryName: containerRegistryName
-    location: location
-    tags: tags
-  }
-}
-
-module registryAccess 'core/security/registry-access.bicep' = {
-  name: 'registry-access'
-  params: {
-    identityName: identityName
-    location: location
-    tags: tags
-    containerRegistryName: containerRegistry.outputs.name
   }
 }
 
@@ -190,8 +169,6 @@ module containerApp 'core/host/container-app.bicep' = {
     location: location
     tags: tags
     containerAppEnvId: containerAppEnv.outputs.containerAppEnvId
-    containerRegistryLoginServer: containerRegistry.outputs.loginServer
-    identityId: registryAccess.outputs.id
     containerImage: containerImage
     minReplicas: minReplicas
     maxReplicas: maxReplicas
@@ -219,7 +196,6 @@ module containerApp 'core/host/container-app.bicep' = {
 }
 
 // ---------------------------- Outputs ----------------------------------------
-output containerRegistryLoginServer string = containerRegistry.outputs.loginServer
 output containerAppName string = containerApp.outputs.name
 output appUrl string = 'https://${containerApp.outputs.fqdn}'
 output sqlServerFqdn string = sql.outputs.fullyQualifiedDomainName

@@ -10,12 +10,6 @@ param tags object
 @description('The resource id of the container app environment')
 param containerAppEnvId string
 
-@description('The login server of the container registry')
-param containerRegistryLoginServer string
-
-@description('The resource id of the user-assigned identity that has AcrPull on the registry')
-param identityId string
-
 @description('Full image name. Để trống ở lần deploy đầu (chưa push image) → dùng image quickstart của Microsoft.')
 param containerImage string = ''
 
@@ -51,12 +45,6 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
   name: containerAppName
   location: location
   tags: tags
-  identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: {
-      '${identityId}': {}
-    }
-  }
   properties: {
     managedEnvironmentId: containerAppEnvId
     configuration: {
@@ -72,12 +60,6 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
           bindingType: 'SniEnabled'
         }]
       }
-      registries: [
-        {
-          server: containerRegistryLoginServer
-          identity: identityId
-        }
-      ]
       secrets: [for s in items(secrets): {
         name: s.key
         value: s.value
